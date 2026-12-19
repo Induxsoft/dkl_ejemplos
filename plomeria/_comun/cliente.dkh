@@ -18,6 +18,11 @@ module "Cliente de prueba que simula peticiones HTTP a un sitio sin servidor"
     @host = "ejemplo.localhost"
     @accept = "application/json"
     @token = ""
+    // Ruta del IdP dentro del sitio (p. ej. "_protected/idp/db_idp_v12.dk"). Si se indica, se
+    // ejecuta antes del programa, como lo hace _protected/auth.dk en el servidor.
+    @idp = ""
+    // Cookies que viajan en la petición (registro nombre → valor), p. ej. __induxsoft_token.
+    ref @cookies = record.create()
     @estado = 0
     @respuesta = ""
     @ubicacion = ""
@@ -133,6 +138,11 @@ module "Cliente de prueba que simula peticiones HTTP a un sitio sin servidor"
         @http_context<"request/headers/REQUEST_URI"> : url
         @http_context<"request/post_string"> : cuerpo
         if @token != "" { @http_context<"request/headers/HTTP_AUTHORIZATION"> : "Bearer " + @token }
+        ref nc = list.create_from_fields(@cookies)
+        for i = 0; i < list.count(nc)
+        {
+            @http_context<"request/cookies/" + list.str(nc, i)> : @@(@cookies, list.str(nc, i))
+        }
 
         programa = resolver(metodo, ruta, get)
         @ubicacion = ""
@@ -143,6 +153,7 @@ module "Cliente de prueba que simula peticiones HTTP a un sitio sin servidor"
         }
         else
         {
+            if @idp != "" { terminado = ejecutar(path.concat(@sitio, @idp)) }
             terminado = ejecutar(programa)
             @estado = @@(@http_context, "#response/headers/status")
             if @estado == 0 { @estado = 200 }
