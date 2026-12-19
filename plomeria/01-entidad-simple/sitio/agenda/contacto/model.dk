@@ -1,0 +1,11 @@
+#include "dkli.dkh"
+#!
+module "Modelo de la entidad contacto"
+{
+    // Todo lo demás lo hace el modelo genérico de CRUD-L (entity.dk): alta, lectura,
+    // modificación, baja y lista, sin una línea de SQL. Aquí solo se dice la tabla y
+    // qué campos de control no acepta del cliente.
+    @table_name = "ag_contacto"
+    @create_exclude_fields = "sys_pk,sys_guid,sys_dtcreated,sys_user"
+    @update_exclude_fields = "sys_guid,sys_dtcreated,sys_user"
+}

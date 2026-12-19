@@ -1,0 +1,15 @@
+#include "ddm.dkh"
+model "ejemplo.agenda"
+{
+    // Modelo de datos (DDM) de una agenda de contactos.
+    // TableModel agrega los campos de control sys_* (sys_pk, sys_guid, sys_recver, ...).
+    #include "induxsoft.abstracts.ddm"
+
+    entity "ag_contacto" : "TableModel"
+    {
+        @"nombre"   string(120) required
+        @"telefono" string(30)
+        @"correo"   string(120)
+        @"notas"    memo
+    }
+}

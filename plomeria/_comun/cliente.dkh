@@ -1,0 +1,167 @@
+#!
+module "Cliente de prueba que simula peticiones HTTP a un sitio sin servidor"
+{
+    // Arma un @http_context como el que entrega Devkron FastCGI, resuelve la ruta con el
+    // _protected/routes.map del sitio y ejecuta el programa con include, igual que
+    // devkron-2.0/09-web/probar-servicio.dkl. Así los ejemplos se prueban en consola.
+    //
+    // Uso en una prueba:
+    //   #include "../_comun/cliente.dkh"
+    //   @sitio = "sitio"                       carpeta del sitio (web/<host> en el servidor)
+    //   @host  = "agenda.localhost"
+    //   do pedir("GET", "/agenda/contacto/", "")
+    //
+    // Variables que quedan tras cada petición: @estado (código HTTP), @respuesta (texto) y
+    // @ubicacion (encabezado Location, si lo hubo).
+
+    @sitio = "sitio"
+    @host = "ejemplo.localhost"
+    @accept = "application/json"
+    @token = ""
+    @estado = 0
+    @respuesta = ""
+    @ubicacion = ""
+
+    // Ejecuta el programa en una función aparte: corre en su ámbito y un return lo termina.
+    ejecutar::archivo
+    {
+        include archivo
+        return 1
+    }
+
+    // Compara una ruta con un patrón de routes.map; llena "get" con los parámetros.
+    coincide::patron, ruta, &get
+    {
+        ref pp = split(trim(patron, "/"), "/")
+        ref pr = split(trim(ruta, "/"), "/")
+        if trim(ruta, "/") == "" { ref pr = list.create() }
+        np = list.count(pp)
+        nr = list.count(pr)
+        if nr > np { return @false }
+        for i = 0; i < np
+        {
+            seg = list.str(pp, i)
+            opcional = @false
+            if contains(seg, "?}") { opcional = @true }
+            if i >= nr
+            {
+                if opcional { return @true }
+                return @false
+            }
+            valor = list.str(pr, i)
+            if findstr(seg, "{") == 0
+            {
+                nombre = replace(replace(replace(replace(seg, "{", ""), "}", ""), "?", ""), "#", "")
+                get<nombre> : valor
+            }
+            else
+            {
+                if tolower(seg) != tolower(valor) { return @false }
+            }
+        }
+        return @true
+    }
+
+    // Busca en routes.map la primera regla que coincide; devuelve la ruta del programa.
+    resolver::metodo, ruta, &get
+    {
+        mapa = path.concat(path.concat(@sitio, "_protected"), "routes.map")
+        if not(file.exists(mapa)) { return "" }
+        ref lineas = split(replace(file.rtext(mapa), "\r", ""), "\n")
+        for i = 0; i < list.count(lineas)
+        {
+            l = trim(list.str(lineas, i))
+            if l == "" || findstr(l, "#") == 0 { continue_ = 1 }
+            else
+            {
+                metodos = "*"
+                regla = l
+                p = findstr(l, ":")
+                if p > 0 && p < findstr(l, "/")
+                {
+                    metodos = tolower(trim(substring(l, 0, p)))
+                    regla = trim(substring(l, p + 1, length(l) - p - 1))
+                }
+                ref partes = split(regla, ">")
+                patron = trim(list.str(partes, 0))
+                programa = trim(list.str(partes, 1))
+                if metodos == "*" || metodos == "any" || contains("," + replace(metodos, " ", "") + ",", "," + tolower(metodo) + ",")
+                {
+                    ref g = record.create()
+                    if coincide(patron, ruta, g)
+                    {
+                        ref campos = list.create_from_fields(g)
+                        for j = 0; j < list.count(campos)
+                        {
+                            get<list.str(campos, j)> : @@(g, list.str(campos, j))
+                        }
+                        return path.concat(@sitio, trim(programa, "/"))
+                    }
+                }
+            }
+        }
+        return ""
+    }
+
+    // Hace una petición. url puede traer ?a=b&c=d. cuerpo es JSON (o "").
+    pedir::metodo, url, cuerpo
+    {
+        ref @http_context = from.json('{"request":{"get":{},"headers":{},"cookies":{}},"response":{"headers":{}},"session":{}}')
+        ruta = url
+        consulta = ""
+        q = findstr(url, "?")
+        if q >= 0
+        {
+            ruta = substring(url, 0, q)
+            consulta = substring(url, q + 1, length(url) - q - 1)
+        }
+        ref get = @@(@http_context, "&request/get")
+        if consulta != ""
+        {
+            ref pares = split(consulta, "&")
+            for i = 0; i < list.count(pares)
+            {
+                par = list.str(pares, i)
+                e = findstr(par, "=")
+                if e > 0 { get<substring(par, 0, e)> : substring(par, e + 1, length(par) - e - 1) }
+            }
+        }
+        @http_context<"request/headers/request_method"> : metodo
+        @http_context<"request/headers/HTTP_ACCEPT"> : @accept
+        @http_context<"request/headers/http_host"> : @host
+        @http_context<"request/headers/document_root"> : @sitio
+        @http_context<"request/headers/REQUEST_URI"> : url
+        @http_context<"request/post_string"> : cuerpo
+        if @token != "" { @http_context<"request/headers/HTTP_AUTHORIZATION"> : "Bearer " + @token }
+
+        programa = resolver(metodo, ruta, get)
+        @ubicacion = ""
+        if programa == ""
+        {
+            @estado = 404
+            @respuesta = "(sin regla en routes.map)"
+        }
+        else
+        {
+            terminado = ejecutar(programa)
+            @estado = @@(@http_context, "#response/headers/status")
+            if @estado == 0 { @estado = 200 }
+            @respuesta = @@(@http_context, "$response/text")
+            @ubicacion = @@(@http_context, "$response/headers/Location")
+            if @ubicacion == "" { @ubicacion = @@(@http_context, "$response/headers/location") }
+        }
+        linea = metodo + " " + url + " -> " + str(@estado)
+        if @ubicacion != "" { linea = linea + " Location: " + @ubicacion }
+        do print(linea)
+        if @respuesta != "" { do print("  " + @respuesta) }
+        return @estado
+
+        exception
+        {
+            @estado = 0
+            do print(metodo + " " + url + " -> excepción: " + last_error())
+            do pop_exception()
+            return 0
+        }
+    }
+}

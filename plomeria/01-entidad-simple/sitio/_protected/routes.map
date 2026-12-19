@@ -1,0 +1,2 @@
+# /agenda/<entidad>/<id opcional>  ->  punto de entrada CRUD-L
+/agenda/{_entities_type}/{_entity_id?} > agenda/entry-point.dkl

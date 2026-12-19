@@ -1,0 +1,26 @@
+// host: agenda.localhost
+// tablas: ag_contacto
+// Propósito: CRUD-L de una entidad simple (alta, lectura, modificación, lista y baja) por JSON.
+// Lo corre ../probar.sh, que instala modelo.ddm y deja la conexión en _config/<host>.json.
+#include "dkli.dkh"
+#!
+program "prueba entidad simple"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "../_comun/cliente.dkh"
+
+    @sitio = "sitio"
+    @host = "agenda.localhost"
+
+    do pedir("POST", "/agenda/contacto/", '{"nombre":"Contacto Uno","telefono":"555-0101"}')
+    do pedir("POST", "/agenda/contacto/", '{"nombre":"Contacto Dos","correo":"dos@ejemplo.test"}')
+    do pedir("GET", "/agenda/contacto/1", "")
+    // La modificación lleva sys_recver (bloqueo optimista): con uno viejo, falla.
+    do pedir("PUT", "/agenda/contacto/1", '{"telefono":"555-0199","sys_recver":0}')
+    do pedir("PUT", "/agenda/contacto/1", '{"telefono":"555-0100","sys_recver":0}')
+    do pedir("GET", "/agenda/contacto/", "")
+    do pedir("DELETE", "/agenda/contacto/2", "")
+    do pedir("GET", "/agenda/contacto/2", "")
+}

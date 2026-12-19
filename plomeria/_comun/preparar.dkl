@@ -1,0 +1,42 @@
+// Preparación de la base de prueba (no es parte de los ejemplos): crea el usuario de servicio
+// del sitio y vacía las tablas que indique la prueba. Lo llama ../probar.sh.
+//   dkl _comun/preparar.dkl qn=<conexión@grupo> pwd=<contraseña> [tablas=t1,t2]
+#include "dkli.dkh"
+#!
+program "preparar base de prueba"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+
+    ref args = commandline("=")
+    ref db = dbr.open(@@(args, "$qn"))
+
+    if field.exist(args, "pwd")
+    {
+        new u
+        {
+            @"userid": "servicio"
+            @"username": "Usuario de servicio del sitio"
+            @"pwd": toupper(md5e(@@(args, "$pwd"), "Unicode"))
+            @"pwdmd5": toupper(md5(@@(args, "$pwd")))
+            @"sys_guid": replace(uuid(), "-", "")
+            @"sys_timestamp*": dbr.sql("now()")
+        }
+        do dbr.execute(db, "delete from tuser where userid=@userid", u)
+        do dbr.insert(db, "tuser", u)
+    }
+
+    tablas = trim(@@(args, "$tablas"))
+    if tablas != ""
+    {
+        do dbr.execute(db, "set foreign_key_checks=0", @null)
+        ref l = split(tablas, ",")
+        for i = 0; i < list.count(l)
+        {
+            do dbr.execute(db, "truncate table " + ranychars(trim(list.str(l, i)), ";`' ", "_"), @null)
+        }
+        do dbr.execute(db, "set foreign_key_checks=1", @null)
+    }
+    do dbr.close(db)
+}

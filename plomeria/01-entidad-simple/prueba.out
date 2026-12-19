@@ -1,0 +1,16 @@
+POST /agenda/contacto/ -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"nombre":"Contacto Uno","telefono":"555-0101","correo":null,"notas":null}
+POST /agenda/contacto/ -> 200
+  {"sys_pk":2,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"nombre":"Contacto Dos","telefono":null,"correo":"dos@ejemplo.test","notas":null}
+GET /agenda/contacto/1 -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"nombre":"Contacto Uno","telefono":"555-0101","correo":null,"notas":null}
+PUT /agenda/contacto/1 -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":1,"sys_deleted":null,"sys_lock":null,"nombre":"Contacto Uno","telefono":"555-0199","correo":null,"notas":null}
+PUT /agenda/contacto/1 -> 500
+  {"message":"{500} {1} Error en 'dbr.save. (Save Error. No fue posible actualizar la entidadException has been thrown by the target of an invocation.) [entity.dk][Ln= 179][Ln= 199]"}
+GET /agenda/contacto/ -> 200
+  [{"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":1,"sys_deleted":null,"sys_lock":null,"nombre":"Contacto Uno","telefono":"555-0199","correo":null,"notas":null},{"sys_pk":2,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"nombre":"Contacto Dos","telefono":null,"correo":"dos@ejemplo.test","notas":null}]
+DELETE /agenda/contacto/2 -> 204
+  null
+GET /agenda/contacto/2 -> 404
+  {"message":"{404} Elemento no encontrado: {\"_entities_type\":\"contacto\",\"_entity_id\":\"2\",\"_operation\":\"read\"}[Ln= 119]"}

@@ -1,0 +1,39 @@
+#include "dkli.dkh"
+#!
+module "Punto de entrada CRUD-L de la agenda"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "crudl/crudl.dk"
+
+    // Carpeta del sitio (web/<host> en el servidor) y carpeta de las entidades dentro de él.
+    @path_root = @@(@http_context, "$request/headers/document_root")
+    @base_path = "agenda"
+
+    // La conexión es configuración, nunca va fija en el código: _config/<host>.json
+    // {"qname":"conexion@grupo","user":"…","pwd":"…"} (en la carpeta de Devkron; nunca en el repo).
+    host = @@(@http_context, "$request/headers/http_host")
+    ref cfg = from.json(file.rtext(path.concat("_config", host + ".json")))
+
+    do crudl.load_config()
+    do crudl.loadRoutesJSON()
+
+    @dbmvc_path = "crudl/"
+    @auto_crud = @true
+    @db_engine = "MY_SQL"
+    @list_view = "list.dk"
+    @form_view = "form.dk"
+    @error_view = "error.dk"
+    @entity_id_blank = "_new"
+    @dkl_view_ext = ".dk"
+    @websencia_ext = ".jsnwm"
+    // Sin proveedor de identidades, CRUD-L entra con la conexión constante: un usuario de
+    // servicio de la base del sitio (tabla tuser). Con un IdP (ver ../../v12/) se usa la
+    // conexión de la sesión del usuario y estas tres variables no se ocupan.
+    @crudl.qname = @@(cfg, "$qname")
+    @crudl.user = @@(cfg, "$user")
+    @crudl.pwd = @@(cfg, "$pwd")
+
+    #include "crudl/controller.dkl"
+}
