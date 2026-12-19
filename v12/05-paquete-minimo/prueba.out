@@ -1,0 +1,24 @@
+== Alta con detalle (EJM11) y lectura (EJM10) por CRUD-L
+POST /!/ejemplo-minimo/tarea/ -> 200
+  {"sys_pk":N,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"titulo":"Primera tarea","notas":"Hecha por CRUD-L","hecha":null,"iventa":null,"pasos":[{"sys_pk":N,"sys_recver":0,"descripcion":"Paso uno","hecho":null},{"sys_pk":N,"sys_recver":0,"descripcion":"Paso dos","hecho":true}]}
+GET /!/ejemplo-minimo/tarea/N/ -> 200
+  {"sys_pk":N,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"titulo":"Primera tarea","notas":"Hecha por CRUD-L","hecha":null,"iventa":null,"pasos":[{"sys_pk":N,"sys_recver":0,"descripcion":"Paso uno","hecho":null},{"sys_pk":N,"sys_recver":0,"descripcion":"Paso dos","hecho":true}]}
+GET /!/ejemplo-minimo/tarea/ -> 200
+  [{"sys_pk":N,"titulo":"Primera tarea","hecha":null,"iventa":null}]
+== Modificar requiere EJM12, que este usuario no tiene
+PUT /!/ejemplo-minimo/tarea/N/ -> 598
+  {"message":"Denegado por falta de privilegio requerido: EJM12"}
+== Remisión procesada (ventas, VD13): el manejador ext_VD13 crea una tarea y pone Location (nadie lo había puesto)
+POST /!/ventas/venta/ -> 200
+PUT /!/ventas/venta/N/procesar/ -> 200 Location: /!/ejemplo-minimo/tarea/N/
+  null
+== Factura procesada: mxcfdi ya puso Location; el manejador del paquete no lo pisa (pero crea su tarea)
+POST /!/ventas/venta/ -> 200
+PUT /!/ventas/venta/N/procesar/ -> 200 Location: /!/mxcfdi/emision/ventas/factura/?doc=N
+  null
+== Tareas al final
+GET /!/ejemplo-minimo/tarea/ -> 200
+  [{"sys_pk":N,"titulo":"Primera tarea","hecha":null,"iventa":null},{"sys_pk":N,"titulo":"Seguimiento de la venta R000000","hecha":false,"iventa":N},{"sys_pk":N,"titulo":"Seguimiento de la venta F000000","hecha":false,"iventa":N}]
+== sys_packs
+[{"pack":"ejemplo-minimo","schema_ver":"1.0.0"}]
+[{"sender_id":"DET01C","include_script":"mxcfdi/_events/ventas/evhandler.dkl"},{"sender_id":"DET01C","include_script":"ejemplo-minimo/_events/ventas/evhandler.dkl"}]

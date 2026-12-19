@@ -1,0 +1,140 @@
+// Preparación de la base de laboratorio para la prueba (NO es parte del ejemplo). La llama probar.sh:
+//   dkl <ruta>/preparar.dkl qn=<conexión@grupo> pwd=<contraseña>
+//
+// Por qué usa la API dbr y SQL directo: prepara datos ficticios en una base V12 de LABORATORIO (usuario,
+// grupo con privilegios, cliente, producto, emisor) que en un servidor real se dan de alta desde el webshell.
+// Para que la salida sea repetible borra las ventas del cliente de prueba y vacía las tablas del paquete.
+// El usuario NO recibe EJM12 (editar tarea): la prueba muestra la negación del privilegio.
+#include "dkli.dkh"
+#!
+program "preparar laboratorio de 05-paquete-minimo"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "dbr.security.dkl"
+
+    ref args = commandline("=")
+    ref db = dbr.open(@@(args, "$qn"))
+    pwd = @@(args, "$pwd")
+
+    // Inserta un registro con campos sys_* si no existe uno con la misma clave; devuelve su sys_pk.
+    asegurar::&db, tabla, campo, valor, &r
+    {
+        new p
+        {
+            @"v": valor
+        }
+        pk = dbr.num(db, "select ifnull(max(sys_pk),0) from " + tabla + " where " + campo + "=@v", p)
+        if pk > 0 { return pk }
+        using r
+        {
+            @"sys_guid": replace(uuid(), "-", "")
+            @"sys_timestamp*": dbr.sql("now()")
+            @"sys_dtcreated*": dbr.sql("now()")
+            @"sys_recver": 0
+        }
+        do dbr.insert(db, tabla, r)
+        return dbr.num(db, "select ifnull(max(sys_pk),0) from " + tabla + " where " + campo + "=@v", p)
+    }
+
+    usuario::&db, uid, nombre, pwd, grupo
+    {
+        new u
+        {
+            @"userid": uid
+            @"username": nombre
+        }
+        iu = asegurar(db, "tuser", "userid", uid, u)
+        new c
+        {
+            @"pk": iu
+            @"pwd": toupper(md5e(pwd, "Unicode"))
+            @"pwdmd5": toupper(md5(pwd))
+            @"grupo": grupo
+        }
+        do dbr.execute(db, "update tuser set pwd=@pwd, pwdmd5=@pwdmd5, locked=0 where sys_pk=@pk", c)
+        if dbr.num(db, "select count(*) from user_usergroup_ where users=@pk and `groups`=@grupo", c) == 0
+        {
+            // `groups` es palabra reservada en MySQL 8: dbr.insert no la entrecomilla.
+            c<"guid"> : replace(uuid(), "-", "")
+            do dbr.execute(db, "insert into user_usergroup_ (users,`groups`,sys_guid,sys_timestamp,sys_recver) values (@pk,@grupo,@guid,now(),0)", c)
+        }
+        return iu
+    }
+
+    cliente::&db, codigo, nombre
+    {
+        new r
+        {
+            @"codigo": codigo
+            @"nombre": nombre
+            @"idivisa": 1
+            @"tipo": 1
+            @"precio": 1
+            @"status": 1
+            @"rfc": "XAXX010101000"
+        }
+        return asegurar(db, "cliente", "codigo", codigo, r)
+    }
+
+    new g
+    {
+        @"groupid": "EJ_PAQUETE"
+        @"description": "Ejemplo: usuarios del paquete ejemplo-minimo"
+    }
+    ig = asegurar(db, "usergroup", "groupid", "EJ_PAQUETE", g)
+    ref privs = from.json('["EJM10","EJM11","VD10","VD11","VD13"]')
+    do dbr.security.assign(db, "EJ_PAQUETE", privs)
+
+    iu1 = usuario(db, "ej.paquete", "Usuario del paquete de ejemplo", pwd, ig)
+    ic1 = cliente(db, "EJ-CLI-01", "Cliente Ejemplo")
+    ic2 = ic1
+
+    new pr
+    {
+        @"codigo": "EJ-PROD-01"
+        @"descripcion": "Producto de ejemplo"
+        @"iclase": 4
+        @"itipo": 1
+        @"metodovaluacion": 1
+        @"reqlote": 0
+        @"reqserie": 0
+        @"unidad": "PZA"
+        @"idivisa": 1
+        @"ilinea": 1
+        @"impuestos": 1
+        @"precio1": 100
+        @"uf_sat_proser": "01010101"
+        @"uf_sat_uniproser": "H87"
+    }
+    do asegurar(db, "producto", "codigo", "EJ-PROD-01", pr)
+
+    // Emisor CFDI ficticio y predeterminado: sin él, el manejador de eventos de mxcfdi no hace nada.
+    if dbr.num(db, "select count(*) from mxcfdi_emisor where predet", @null) == 0
+    {
+        new em
+        {
+            @"nic": "EJEMPLO"
+            @"cti": "EJEMPLO"
+            @"pwd": "-"
+            @"predet": 1
+        }
+        do asegurar(db, "mxcfdi_emisor", "nic", "EJEMPLO", em)
+    }
+
+    // Repetible: quita las ventas de la corrida anterior de los clientes de prueba (solo laboratorio).
+    new cl
+    {
+        @"c1": ic1
+        @"c2": ic2
+    }
+    do dbr.execute(db, "set foreign_key_checks=0", @null)
+    do dbr.execute(db, "delete d from dventa d inner join venta v on d.fk_venta_detalle=v.sys_pk where v.icliente in (@c1,@c2)", cl)
+    do dbr.execute(db, "delete from venta where icliente in (@c1,@c2)", cl)
+    do dbr.execute(db, "delete from ejm_paso", @null)
+    do dbr.execute(db, "delete from ejm_tarea", @null)
+    do dbr.execute(db, "set foreign_key_checks=1", @null)
+
+    do dbr.close(db)
+}

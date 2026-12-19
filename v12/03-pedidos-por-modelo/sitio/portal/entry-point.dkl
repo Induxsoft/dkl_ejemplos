@@ -1,0 +1,65 @@
+#include "dkli.dkh"
+#!
+module "Punto de entrada CRUD-L del portal de pedidos (sitio sobre V12)"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    // Lo que necesita el modelo de ventas (lo mismo que incluye ventas/entry-point.dkl). Las rutas son
+    // relativas a la carpeta de Devkron: el sitio usa el paquete instalado en el mismo servidor.
+    #include "dbr.apps.dkl"
+    #include "dbr.vars.dkl"
+    #include "dbr.folios.dkl"
+    #include "dbr.events.dkl"
+    #include "dbr.security.dkl"
+    #include "dbr.localize.dkl"
+    #include "crudl/crudl.dk"
+    #include "ventas/_lib/config.dk"
+    #include "ventas/_lib/lib.dk"
+    #include "ventas/_lib/calculos.dk"
+    #include "ventas/_lib/list.queries.dk"
+    #include "ventas/_lib/promociones.dk"
+    #include "inventario/movimientos.dkh"
+    #include "efectivo/movimientos.dkh"
+    #include "cxc/movimientos.dkh"
+    #include "ventas/procesos.dkh"
+
+    // Sin sesión de V12 no hay nada que hacer: el IdP (_protected/idp/db_idp_v12.dk) deja session/user/ids
+    // y la conexión de esa sesión en session/idp/database. CRUD-L degradaría en silencio a la conexión
+    // constante; aquí se corta antes.
+    if trim(@@(@http_context, "$session/user/ids")) == ""
+    {
+        @http_context<"response/headers/status"> : 401
+        @http_context<"response/headers/content-type"> : "application/json;charset=utf-8"
+        @http_context<"response/output"> : "text"
+        @http_context<"response/text"> : '{"message":"Inicie sesión"}'
+        return
+    }
+
+    // Quién pide y en qué sitio: los pone el servidor (sobrescriben lo que mande el cliente) y las consultas
+    // declarativas de los modelos los usan como parámetros enlazados (@_portal_uid, @_portal_host).
+    host = tolower(@@(@http_context, "$request/headers/HTTP_HOST"))
+    if contains(host, ":") { host = list.str(split(host, ":"), 0) }
+    @http_context<"request/get/_portal_uid"> : @@(@http_context, "$session/user/uid")
+    @http_context<"request/get/_portal_host"> : host
+
+    @path_root = @@(@http_context, "$request/headers/document_root")
+    @base_path = "portal"
+
+    @dbmvc_path = "crudl/"
+    @auto_crud = @true
+    @db_engine = "MY_SQL"
+    @list_view = "list.dk"
+    @form_view = "form.dk"
+    @error_view = "error.dk"
+    @entity_id_blank = "_new"
+    @dkl_view_ext = ".dk"
+    @websencia_ext = ".jsnwm"
+
+    // Sin conexión constante: CRUD-L usa la de la sesión (privilegios, eventos y bitácora de V12).
+    @crudl.qname = ""
+    @crudl.user = ""
+    @crudl.pwd = ""
+
+    #include "crudl/controller.dkl"
+}

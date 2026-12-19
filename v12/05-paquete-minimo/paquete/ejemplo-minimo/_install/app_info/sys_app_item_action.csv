@@ -1,0 +1,3 @@
+"id","title","shorttitle","icon16x16","href","_blank","appid","itemtype","req_context_item_id","act_type"
+"EJM11","Crear tarea (ejemplo)","Crear","","/!/ejemplo-minimo/tarea/_new/","0","ejemplo-minimo.tarea","DETEJMT","0","action"
+"EJM12","Editar tarea (ejemplo)","Detalles","","/!/ejemplo-minimo/tarea/@_src_context_item_id/","0","ejemplo-minimo.tarea","DETEJMT","1","action"

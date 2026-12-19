@@ -1,0 +1,7 @@
+# Se suma a las rutas de la plantilla v12-content-site (las de recursos estáticos /$/… se conservan).
+*: /$/{_pack}/{_level1}/{_level2}/{_resource} > ${_pack}/_static/{_level1}/{_level2}/{_resource}
+*: /$/{_pack}/{_level1}/{_resource} > ${_pack}/_static/{_level1}/{_resource}
+*: /$/{_pack}/{_resource} > ${_pack}/_static/{_resource}
+
+# /portal/<entidad>/<id opcional>  ->  punto de entrada CRUD-L del portal
+/portal/{_entities_type}/{_entity_id?} > portal/entry-point.dkl

@@ -1,0 +1,61 @@
+#include "dkli.dkh"
+#!
+module "Controlador de tarea, privilegios y eventos alrededor del modelo genérico"
+{
+    /*
+    * Lo único imperativo de la entidad. CRUD-L no revisa privilegios: sin dbr.apps.action.grant/pre la
+    * operación no está protegida. Cada función pide su privilegio (el id de la acción en app_info) y dispara
+    * los eventos pre_/pos_/ext_ del DET (DETEJMT) en el orden de V12: pre → begin → trabajo → pos → commit → ext.
+    */
+    tarea.list::&db, &params
+    {
+        do dbr.apps.action.grant("EJM10")
+        return entity.list(db, params)
+    }
+
+    tarea.read::&db, &params
+    {
+        do dbr.apps.action.grant("EJM10")
+        return entity.read(db, params)
+    }
+
+    tarea.guardar::&db, &params, &data, accion
+    {
+        @use_transaction = @false
+        do dbr.apps.action.pre(accion)
+        do dbr.begin(db)
+        ref e = @null
+        if accion == "EJM11" { ref e = entity.create(db, params, data) }
+        if accion == "EJM12" { ref e = entity.update(db, params, data) }
+        do dbr.apps.action.pos(e)
+        do dbr.commit(db)
+        do dbr.apps.action.ext(e)
+        return e
+
+        exception
+        {
+            code = last_error_code()
+            error = last_error()
+            if dbr.in_transaction(db) { do dbr.rollback(db) }
+            do dbr.apps.action.log()
+            do rise_error(code, error)
+        }
+    }
+
+    tarea.create::&db, &params, &data
+    {
+        return tarea.guardar(db, params, data, "EJM11")
+    }
+
+    tarea.update::&db, &params, &data
+    {
+        return tarea.guardar(db, params, data, "EJM12")
+    }
+
+    point @list to tarea.list
+    point @read to tarea.read
+    point @create to tarea.create
+    point @update to tarea.update
+    // Sin baja en el ejemplo.
+    ref @delete = @null
+}

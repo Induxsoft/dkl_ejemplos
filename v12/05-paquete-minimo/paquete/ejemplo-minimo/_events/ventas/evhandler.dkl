@@ -1,0 +1,55 @@
+#include "dkli.dkh"
+#!
+program "ejemplo-minimo, manejador de eventos de ventas"
+{
+    /*
+    * Registrado en _install/app_info/sys_event_handlers.csv para el DET de ventas (DET01C). Ventas lo
+    * llama con runscript en cada pre_/pos_/ext_ de sus acciones; aquí solo interesa ext_VD13 (venta
+    * procesada, ya confirmada: ext corre después del commit).
+    * Reglas: solo escribe en lo propio (ejm_tarea), atrapa sus errores (un fallo aquí no debe romper la
+    * venta ni a los demás manejadores) y no pisa un Location que otro ya puso (p. ej. mxcfdi en facturas).
+    */
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+
+    do @context.begin(@event_context)
+    evento = trim(@("$event"))
+    ref db = @("&database")
+    ref venta = @("&eventdata/output")
+    ref @http_context = @("&eventdata/http")
+    do @context.end()
+
+    if evento != "ext_VD13" { return }
+
+    codeblock
+    {
+        new t
+        {
+            @"titulo": "Seguimiento de la venta " + @@(venta, "$referencia")
+            @"iventa": @@(venta, "#sys_pk")
+            @"hecha": 0
+            @"sys_guid": replace(uuid(), "-", "")
+            @"sys_dtcreated*": dbr.sql("now()")
+            @"sys_timestamp*": dbr.sql("now()")
+            @"sys_user": @@(@http_context, "$session/user/uid")
+            @"sys_recver": 0
+        }
+        // Tabla propia; un manejador de eventos no pasa por CRUD-L (no hay petición de esta entidad).
+        do dbr.insert(db, "ejm_tarea", t)
+        id = dbr.num(db, "select sys_pk from ejm_tarea where sys_guid=@sys_guid", t)
+
+        ref h = @@(@http_context, "&response/headers")
+        if not(isnull(h))
+        {
+            ya = trim(@@(h, "$location")) != "" || trim(@@(h, "$Location")) != ""
+            if not(ya) { @http_context<"response/headers/location"> : "/!/ejemplo-minimo/tarea/" + str(id) + "/" }
+        }
+
+        exception
+        {
+            // Atrapado: la venta ya está confirmada y no debe fallar por este paquete.
+            do pop_exception()
+        }
+    }
+}

@@ -36,7 +36,7 @@ program "prueba sitio con base propia"
     // El IdP de cookies.dkl reemplaza @cookies en cada petición: se fija aquí cada vez.
     sin_cookies::
     {
-        ref @cookies = record.create()
+        ref @cookies_peticion = record.create()
     }
 
     do print("-- sin sesión, la agenda no responde")
@@ -75,7 +75,7 @@ program "prueba sitio con base propia"
     do print("-- la misma sesión con la cookie __induxsoft_token (como un navegador)")
     @token = ""
     do sin_cookies()
-    @cookies<"__induxsoft_token">: token
+    @cookies_peticion<"__induxsoft_token">: token
     do pedir("GET", "/agenda/citas/1", "")
 
     do print("-- salir y comprobar que el token ya no sirve")
@@ -85,7 +85,7 @@ program "prueba sitio con base propia"
     do sin_cookies()
     do pedir("GET", "/agenda/citas/", "")
     do sin_cookies()
-    @cookies<"__induxsoft_token">: token
+    @cookies_peticion<"__induxsoft_token">: token
     @token = ""
     do pedir("GET", "/agenda/citas/", "")
     do sin_cookies()

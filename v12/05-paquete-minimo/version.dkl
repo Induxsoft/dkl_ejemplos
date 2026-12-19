@@ -1,0 +1,13 @@
+// Parte de la prueba: lo que registró installv12 para el paquete (sys_packs) y sus manejadores de eventos.
+#include "dkli.dkh"
+#!
+program "versión instalada"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    ref db = dbr.open(@@(commandline("="), "$qn"))
+    do print(to.json(dbr.list(db, "select pack, schema_ver from sys_packs where pack='ejemplo-minimo'", @null)))
+    do print(to.json(dbr.list(db, "select sender_id, include_script from sys_event_handlers where sender_id='DET01C' order by sequence", @null)))
+    do dbr.close(db)
+}

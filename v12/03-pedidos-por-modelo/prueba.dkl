@@ -1,0 +1,93 @@
+// host: pedidos.localhost
+// Propósito: un usuario lee las ventas de SU cliente (modelo declarativo) y crea y procesa documentos con el
+// modelo del paquete ventas; el Location que deja mxcfdi tras procesar (ext_VD13) se devuelve como dato.
+// Lo corre ./probar.sh desde la carpeta de Devkron, con el sitio en web/<host>:
+//   dkl <ruta>/prueba.dkl qn=<conexión@grupo> pwd=<contraseña de los usuarios de prueba>
+#include "dkli.dkh"
+#!
+program "prueba portal de pedidos"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "webauth.dkl"
+    #include "../_comun/cliente.dkh"
+
+    ref args = commandline("=")
+    qn = @@(args, "$qn")
+    pwd = @@(args, "$pwd")
+
+    @host = "pedidos.localhost"
+    @sitio = "web/" + @host
+    @idp = "_protected/idp/db_idp_v12.dk"
+
+    // Inicio de sesión de V12 (lo mismo que hace el login del webshell o un login propio del sitio).
+    do dbr.setHashUnicode(@true)
+    ref s1 = dbr.login(qn, "ej.portal1", pwd)
+    ref s2 = dbr.login(qn, "ej.portal2", pwd)
+    token1 = dbr.getSID(s1)
+    token2 = dbr.getSID(s2)
+
+    // Imprime solo lo estable de una respuesta JSON (los id y folios cambian entre corridas).
+    resumen::campos
+    {
+        ref o = from.json(@respuesta)
+        ref l = split(campos, ",")
+        t = ""
+        for i = 0; i < list.count(l)
+        {
+            c = list.str(l, i)
+            t = t + " " + c + "=" + to.json(@@(o, "&" + c))
+        }
+        do print("  ->" + t)
+        exception
+        {
+            do pop_exception()
+            do print("  (no es JSON)")
+        }
+    }
+
+    do print("== Sin sesión")
+    @token = ""
+    do pedir("GET", "/portal/mis-pedidos/", "")
+
+    do print("== Usuario 1 (Cliente Ejemplo): crea un pedido por el modelo de ventas")
+    @token = token1
+    do pedir("POST", "/portal/pedido/", '{"notas":"Pedido desde el portal","partidas":[{"producto":"EJ-PROD-01","cantidad":3}]}')
+    ref r = from.json(@respuesta)
+    pedido = @@(r, "#id")
+    do print("== Usuario 1: precio y cliente los pone el servidor (lo que mande el cliente se ignora)")
+    do pedir("POST", "/portal/pedido/", '{"icliente":1,"partidas":[{"producto":"EJ-PROD-01","cantidad":1,"precio":1}]}')
+    do pedir("POST", "/portal/pedido/", '{"partidas":[{"producto":"NO-EXISTE","cantidad":1}]}')
+    do print("== Usuario 1: lista y lee lo suyo (modelo declarativo)")
+    do pedir("GET", "/portal/mis-pedidos/", "")
+    do pedir("GET", "/portal/mis-pedidos/" + str(pedido), "")
+    do resumen("documento,cliente,total,partidas")
+
+    do print("== Usuario 1: compra (factura) y la procesa; mxcfdi deja location en ext_VD13")
+    do pedir("POST", "/portal/compra/", '{"partidas":[{"producto":"EJ-PROD-01","cantidad":1}]}')
+    ref r = from.json(@respuesta)
+    compra = @@(r, "#id")
+    do pedir("PUT", "/portal/compra/" + str(compra) + "?_view=procesar", "{}")
+    do resumen("statusadministrativo,siguiente")
+    do print("== Procesar otra vez: el modelo de ventas lo rechaza")
+    do pedir("PUT", "/portal/compra/" + str(compra) + "?_view=procesar", "{}")
+
+    do print("== Usuario 2 (Otro Cliente Ejemplo): no ve lo del cliente 1")
+    @token = token2
+    do pedir("GET", "/portal/mis-pedidos/", "")
+    do pedir("GET", "/portal/mis-pedidos/" + str(pedido), "")
+    do pedir("PUT", "/portal/compra/" + str(compra) + "?_view=procesar", "{}")
+
+    do print("== Con ?_location=conservar el encabezado llega tal cual (otra factura)")
+    @token = token1
+    do pedir("POST", "/portal/compra/", '{"partidas":[{"producto":"EJ-PROD-01","cantidad":2}]}')
+    ref r = from.json(@respuesta)
+    compra2 = @@(r, "#id")
+    do pedir("PUT", "/portal/compra/" + str(compra2) + "?_view=procesar&_location=conservar", "{}")
+
+    do dbr.logout(s1)
+    do dbr.logout(s2)
+    do dbr.close(s1)
+    do dbr.close(s2)
+}

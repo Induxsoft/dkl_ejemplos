@@ -1,0 +1,77 @@
+// host: v12ejm.localhost
+// Propósito: paquete V12 mínimo instalado con installv12: alta, lectura, lista y modificación de su entidad
+// por CRUD-L con sesión (privilegios EJM1x), y su manejador ext_VD13 al procesar ventas del paquete ventas.
+// Lo corre ./probar.sh desde la carpeta de Devkron, con un sitio V12 en web/<host>:
+//   dkl <ruta>/prueba.dkl qn=<conexión@grupo> pwd=<contraseña del usuario de prueba>
+#include "dkli.dkh"
+#!
+program "prueba paquete mínimo"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "webauth.dkl"
+    #include "../_comun/cliente.dkh"
+
+    ref args = commandline("=")
+    qn = @@(args, "$qn")
+
+    @host = "v12ejm.localhost"
+    @sitio = "web/" + @host
+    @idp = "_protected/idp/db_idp_v12.dk"
+
+    do dbr.setHashUnicode(@true)
+    ref s = dbr.login(qn, "ej.paquete", @@(args, "$pwd"))
+    @token = dbr.getSID(s)
+
+    do print("== Alta con detalle (EJM11) y lectura (EJM10) por CRUD-L")
+    do pedir("POST", "/!/ejemplo-minimo/tarea/", '{"titulo":"Primera tarea","notas":"Hecha por CRUD-L","pasos":[{"descripcion":"Paso uno"},{"descripcion":"Paso dos","hecho":1}]}')
+    ref r = from.json(@respuesta)
+    t1 = @@(r, "#sys_pk")
+    do pedir("GET", "/!/ejemplo-minimo/tarea/" + str(t1) + "/", "")
+    do pedir("GET", "/!/ejemplo-minimo/tarea/", "")
+    do print("== Modificar requiere EJM12, que este usuario no tiene")
+    do pedir("PUT", "/!/ejemplo-minimo/tarea/" + str(t1) + "/", '{"hecha":1,"sys_recver":0}')
+
+    ref db = dbr.reconnect(qn, @token)
+    prod = dbr.num(db, "select sys_pk from producto where codigo='EJ-PROD-01'", @null)
+    cli = dbr.num(db, "select sys_pk from cliente where codigo='EJ-CLI-01'", @null)
+    det = '[{"iproducto":' + str(prod) + ',"unidad":"PZA","cantidad":1,"precio":100,"factor":1,"tipocambio":1,"descuento1":0,"descuento2":0,"xfacturar":1,"xsalir":1,"status":1,"ialmacen":1}]'
+    hoy = date_str(now(), "yyyy-MM-dd")
+
+    do print("== Remisión procesada (ventas, VD13): el manejador ext_VD13 crea una tarea y pone Location (nadie lo había puesto)")
+    new v
+    {
+        @"documento": 3
+        @"serie": "R"
+        @"fecha": hoy
+        @"icliente": cli
+        @"idivisa": 1
+        @"tipocambio": 1
+        @"icconsumo": 1
+        @"statusadministrativo": 1
+        @"_detalle": det
+    }
+    @mostrar = @false
+    do pedir("POST", "/!/ventas/venta/", to.json(v))
+    @mostrar = @true
+    ref r = from.json(@respuesta)
+    rem = @@(r, "#entity/sys_pk")
+    do pedir("PUT", "/!/ventas/venta/" + str(rem) + "/procesar/", '{"iventa":' + str(rem) + ',"documento":3,"formapago":0}')
+
+    do print("== Factura procesada: mxcfdi ya puso Location; el manejador del paquete no lo pisa (pero crea su tarea)")
+    v<"documento"> : 4
+    v<"serie"> : "F"
+    @mostrar = @false
+    do pedir("POST", "/!/ventas/venta/", to.json(v))
+    @mostrar = @true
+    ref r = from.json(@respuesta)
+    fac = @@(r, "#entity/sys_pk")
+    do pedir("PUT", "/!/ventas/venta/" + str(fac) + "/procesar/", '{"iventa":' + str(fac) + ',"documento":4,"formapago":0}')
+
+    do print("== Tareas al final")
+    do pedir("GET", "/!/ejemplo-minimo/tarea/", "")
+
+    do dbr.logout(s)
+    do dbr.close(s)
+}

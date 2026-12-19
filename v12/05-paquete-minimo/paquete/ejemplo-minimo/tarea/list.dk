@@ -1,0 +1,29 @@
+#include "dkli.dkh"
+#!
+module "Vista mínima de la lista de tareas (Accept text/html)"
+{
+    if not(isset("@http_context")) && isset("@crud_context") { ref @http_context = ifnull(@@(@crud_context, "&http"), record.create()) }
+    ref tareas = ifnull(@@(@crud_context, "&output"), list.create())
+    #$
+    div
+    {
+        h3 { $"Tareas (ejemplo)" }
+        a(href="/!/ejemplo-minimo/tarea/_new/") { $"Nueva tarea" }
+        table(class="table")
+        {
+            #!
+            for i = 0; i < list.count(tareas)
+            {
+                ref t = list.obj(tareas, i)
+                #$
+                tr
+                {
+                    td { $"#<@@(t,'#sys_pk')>" }
+                    td { a(href="/!/ejemplo-minimo/tarea/#<@@(t,'#sys_pk')>/") { $"#<@@(t,'$titulo')>" } }
+                }
+                #!
+            }
+            #$
+        }
+    }
+}

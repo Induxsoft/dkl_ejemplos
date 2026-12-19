@@ -1,0 +1,30 @@
+#include "dkli.dkh"
+#!
+module "Compra de contado (factura), se crea y se procesa con el modelo de ventas"
+{
+    #include "ventas/venta/model.dk"
+    #include "../_lib/portal.dk"
+
+    crear_compra::&db, &params, &data
+    {
+        return Portal.crear(db, params, data, @cFactura)
+    }
+
+    procesar_compra::&db, &params, &data
+    {
+        return Portal.procesar(db, params, data, @cFactura)
+    }
+
+    // POST /portal/compra/ crea la factura abierta; PUT /portal/compra/<id>?_view=procesar la procesa (VD13).
+    point @create to crear_compra
+    leer_compra::&db, &params
+    {
+        do Portal.propio(db, params, @cFactura)
+        return Venta.read(db, params)
+    }
+    point @read to leer_compra
+    ref @list = @null
+    ref @update = @null
+    ref @delete = @null
+    if @@(@http_context, "$request/get/_view") == "procesar" { point @update to procesar_compra }
+}

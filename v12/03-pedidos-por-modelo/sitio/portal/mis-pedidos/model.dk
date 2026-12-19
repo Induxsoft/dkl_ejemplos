@@ -1,0 +1,44 @@
+#include "dkli.dkh"
+#!
+module "Ventas del cliente vinculado al usuario (solo lectura, declarativo)"
+{
+    // Lectura directa de las tablas de V12 con la conexión de la sesión, sin una línea de código: CRUD-L
+    // ejecuta estas consultas con los parámetros de la petición. @_portal_uid y @_portal_host los pone
+    // el punto de entrada desde la sesión; el cliente sale de usrcli (paquete userext), así un usuario
+    // solo ve lo de SU cliente en ESTE sitio.
+    @table_name = "venta"
+
+    @list_query = "
+        select v.sys_pk, v.referencia, v.documento, v.statusadministrativo, c.nombre cliente,
+               round(v.subtotal - ifnull(v.descuento1,0) - ifnull(v.descuento2,0) + ifnull(v.impuesto1,0)
+                     + ifnull(v.impuesto2,0) + ifnull(v.impuesto3,0) + ifnull(v.impuesto4,0), 2) total
+        from venta v
+            inner join cliente c on c.sys_pk = v.icliente
+            inner join usrcli uc on uc.cliente = v.icliente
+            inner join tuser u on u.sys_pk = uc.usuario
+        where u.userid = @_portal_uid and uc.host in (@_portal_host, '*') and ifnull(v.sys_deleted,0) = 0
+        order by v.sys_pk;"
+
+    @read_query = "
+        select v.sys_pk, v.referencia, v.documento, v.statusadministrativo, c.nombre cliente,
+               round(v.subtotal - ifnull(v.descuento1,0) - ifnull(v.descuento2,0) + ifnull(v.impuesto1,0)
+                     + ifnull(v.impuesto2,0) + ifnull(v.impuesto3,0) + ifnull(v.impuesto4,0), 2) total
+        from venta v
+            inner join cliente c on c.sys_pk = v.icliente
+            inner join usrcli uc on uc.cliente = v.icliente
+            inner join tuser u on u.sys_pk = uc.usuario
+        where v.sys_pk = @_entity_id and u.userid = @_portal_uid and uc.host in (@_portal_host, '*')
+            and ifnull(v.sys_deleted,0) = 0
+        limit 1;"
+
+    // Partidas: la consulta del hijo recibe el registro maestro como parámetros (@sys_pk).
+    @childs<"partidas*"> : entity.child("dventa", "fk_venta_detalle", "
+        select p.codigo producto, d.cantidad, d.precio
+        from dventa d inner join producto p on p.sys_pk = d.iproducto
+        where d.fk_venta_detalle = @sys_pk order by d.sys_pk;")
+
+    // Solo lectura: se escribe por el modelo de ventas (entidades pedido y compra).
+    ref @create = @null
+    ref @update = @null
+    ref @delete = @null
+}

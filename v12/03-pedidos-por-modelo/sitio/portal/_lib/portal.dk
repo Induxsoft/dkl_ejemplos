@@ -1,0 +1,179 @@
+#!
+module "Escritura en V12 por el modelo de ventas (lo incluyen pedido/model.dk y compra/model.dk)"
+{
+    /*
+    * El portal no inserta en venta/dventa: arma la carga útil y llama a Venta.create / Venta.process, las
+    * mismas funciones que usa el webshell. Así aplican folios, cálculos, privilegios (VD11, VD13), eventos
+    * de otros paquetes (mxcfdi) y bitácora. Lo único que decide el portal es lo que el cliente NO debe
+    * decidir: a qué cliente va el documento, el precio y el almacén.
+    *
+    * Las llamadas directas a dbr de este archivo son lecturas que no tienen modelo declarativo: el cliente
+    * vinculado (usrcli), el producto por su código y la comprobación de que el documento es del cliente.
+    */
+
+    // Cliente vinculado al usuario de la sesión en este sitio (usrcli del paquete userext).
+    Portal.cliente::&db, &params
+    {
+        ref c = dbr.rec(db, "
+            select c.sys_pk, c.idivisa
+            from usrcli uc
+                inner join tuser u on u.sys_pk = uc.usuario
+                inner join cliente c on c.sys_pk = uc.cliente
+            where u.userid = @_portal_uid and uc.host in (@_portal_host, '*')
+            order by uc.host = '*' limit 1;", params)
+        if isnull(c) { do rise_error(403, "El usuario no está vinculado a un cliente en este sitio") }
+        return c
+    }
+
+    // Configuración del sitio (_config/<host>.json, la escribe connectv12): almacén y centro de consumo.
+    Portal.config::clave, predeterminado
+    {
+        archivo = path.concat("_config", @@(@http_context, "$request/get/_portal_host") + ".json")
+        if not(file.exists(archivo)) { return predeterminado }
+        ref cfg = from.json(file.rtext(archivo))
+        if not(field.exist(cfg, clave)) { return predeterminado }
+        return @@(cfg, "#" + clave)
+    }
+
+    // Arma la venta como la manda el formulario del webshell y la crea con el modelo de ventas.
+    // data: {"notas": "...", "partidas": [{"producto": "<código>", "cantidad": n}, ...]}
+    Portal.crear::&db, &params, &data, documento
+    {
+        ref cli = Portal.cliente(db, params)
+        ialmacen = Portal.config("almacen", 1)
+        icconsumo = Portal.config("cconsumo", 1)
+
+        ref partidas = @@(data, "&partidas")
+        if isnull(partidas) { do rise_error(400, "Indique las partidas") }
+        if list.count(partidas) == 0 { do rise_error(400, "Indique las partidas") }
+
+        ref detalle = list.create()
+        for i = 0; i < list.count(partidas)
+        {
+            ref pa = list.obj(partidas, i)
+            ref prod = dbr.rec(db, "select sys_pk, unidad from producto where codigo = @producto and ifnull(sys_deleted,0) = 0", pa)
+            if isnull(prod) { do rise_error(400, "No existe el producto " + @@(pa, "$producto")) }
+            cantidad = @@(pa, "#cantidad")
+            if cantidad <= 0 { do rise_error(400, "Cantidad inválida") }
+
+            // El precio lo pone el servidor con la regla de ventas (lista del cliente, límites, precio especial).
+            new q
+            {
+                @"icliente": @@(cli, "#sys_pk")
+                @"icconsumo": icconsumo
+                @"iproducto": @@(prod, "#sys_pk")
+                @"unidad": @@(prod, "$unidad")
+                @"cantidad": cantidad
+            }
+            ref precio = Venta.obtenerPrecioProducto(db, q)
+
+            new d
+            {
+                @"iproducto": @@(prod, "#sys_pk")
+                @"unidad": @@(prod, "$unidad")
+                @"cantidad": cantidad
+                @"precio": @@(precio, "#precio")
+                @"factor": 1
+                @"tipocambio": 1
+                @"descuento1": 0
+                @"descuento2": 0
+                @"xfacturar": cantidad
+                @"xsalir": cantidad
+                @"status": @stt_dventa_xentregar
+                @"ialmacen": ialmacen
+            }
+            do list.add(detalle, d)
+        }
+
+        // Serie: la primera activa del tipo de documento (la misma consulta que usa el formulario de ventas).
+        new qs
+        {
+            @"doctype": documento
+        }
+        ref series = Venta.obtenerSeries(db, qs)
+        if list.count(series) == 0 { do rise_error(500, "No hay una serie activa para el documento") }
+        serie = @@(list.obj(series, 0), "$serie")
+
+        new venta
+        {
+            @"documento": documento
+            @"fecha": date_str(now(), "yyyy-MM-dd")
+            @"icliente": @@(cli, "#sys_pk")
+            @"idivisa": @@(cli, "#idivisa")
+            @"tipocambio": 1
+            @"icconsumo": icconsumo
+            @"statusadministrativo": @stt_adm_abierto
+            @"notas": trim(@@(data, "$notas"))
+            @"serie": serie
+            // El modelo de ventas recibe el detalle como texto JSON (así lo manda el formulario).
+            @"_detalle": to.json(detalle)
+        }
+
+        ref r = Venta.create(db, params, venta)
+        // r = {entity, url_redir}; url_redir apunta al webshell (/!/ventas/…): no le sirve a este sitio.
+        new res
+        {
+            @"id": @@(r, "#entity/sys_pk")
+            @"referencia": @@(r, "$entity/referencia")
+            @"documento": @@(r, "#entity/documento")
+        }
+        return res
+    }
+
+    // ¿El documento es del cliente del usuario y del tipo indicado?
+    Portal.propio::&db, &params, documento
+    {
+        params<"_portal_doc"> : documento
+        n = dbr.num(db, "
+            select count(*) from venta v
+                inner join usrcli uc on uc.cliente = v.icliente
+                inner join tuser u on u.sys_pk = uc.usuario
+            where v.sys_pk = @_entity_id and v.documento = @_portal_doc
+                and u.userid = @_portal_uid and uc.host in (@_portal_host, '*');", params)
+        if n == 0 { do rise_error(404, "Documento no encontrado") }
+    }
+
+    // Procesa (VD13) con el modelo de ventas. Tras el commit, ventas dispara ext_VD13 y el manejador de
+    // mxcfdi pone «location» (la pantalla para timbrar la factura en el webshell). En una respuesta JSON
+    // un Location no le sirve al navegador ni a este sitio: se quita del encabezado y se devuelve como
+    // dato («siguiente»), para que la interfaz decida. Con ?_location=conservar se deja tal cual.
+    Portal.procesar::&db, &params, &data, documento
+    {
+        do Portal.propio(db, params, documento)
+        // Las validaciones de «procesar» del paquete (no cancelado, no procesado, tipo de documento, paquetes
+        // instalados) están en Venta.validateAccess, que el webshell corre al abrir el formulario (Venta.read).
+        // Venta.process no las repite: un PUT directo volvería a procesar. Se corren aquí antes.
+        new v
+        {
+            @"entity*": entity.read(db, params)
+        }
+        do Venta.validateAccess(db, params, v)
+
+        new p
+        {
+            @"iventa": parse.num(@@(params, "$_entity_id"))
+            @"documento": documento
+            @"formapago": @fp_na
+        }
+        do Venta.process(db, params, p)
+
+        ref h = @@(@http_context, "&response/headers")
+        siguiente = trim(@@(h, "$location"))
+        if siguiente == "" { siguiente = trim(@@(h, "$Location")) }
+        if @@(params, "$_location") != "conservar"
+        {
+            if field.exist(h, "location") { do field.remove(h, "location") }
+            if field.exist(h, "Location") { do field.remove(h, "Location") }
+        }
+
+        ref e = entity.read(db, params)
+        new res
+        {
+            @"id": @@(e, "#sys_pk")
+            @"referencia": @@(e, "$referencia")
+            @"statusadministrativo": @@(e, "#statusadministrativo")
+            @"siguiente": siguiente
+        }
+        return res
+    }
+}

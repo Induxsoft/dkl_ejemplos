@@ -1,0 +1,11 @@
+[
+    {
+        "pattern": "/_program/",
+        "routes": [
+            {
+                "route": "/tarea/",
+                "entity_type": "tarea"
+            }
+        ]
+    }
+]

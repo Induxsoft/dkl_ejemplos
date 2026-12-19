@@ -1,0 +1,16 @@
+#include "dkli.dkh"
+#!
+module "Modelo de la entidad tarea (declarativo)"
+{
+    // Alta, lectura, modificación y lista las hace el modelo genérico de CRUD-L con estas variables.
+    @table_name = "ejm_tarea"
+    @list_query = "select sys_pk, titulo, hecha, iventa from ejm_tarea where ifnull(sys_deleted,0)=0 order by sys_pk;"
+    @read_query = "select * from ejm_tarea where sys_pk=@_entity_id and ifnull(sys_deleted,0)=0 limit 1;"
+    @create_exclude_fields = "sys_pk,sys_guid,sys_dtcreated,sys_user,sys_lastuser,iventa,pasos"
+    @update_exclude_fields = "sys_guid,sys_dtcreated,sys_user,iventa,pasos"
+
+    // Detalle: los pasos viajan en «pasos» (alta: sin sys_pk; modificación: con sys_pk y sys_recver).
+    @childs<"pasos*"> : entity.child("ejm_paso", "fk_tarea", "select sys_pk, sys_recver, descripcion, hecho from ejm_paso where fk_tarea=@sys_pk order by sys_pk;")
+    if tolower(@@(@http_context, "$request/headers/request_method")) == "post" { @childs<"pasos/fields"> : "descripcion,hecho" }
+    else { @childs<"pasos/fields"> : "sys_pk,sys_recver,descripcion,hecho" }
+}

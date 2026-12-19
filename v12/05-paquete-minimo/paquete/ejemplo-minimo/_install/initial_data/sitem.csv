@@ -1,0 +1,6 @@
+itemid,description,itemparent
+ejemplo-minimo,Ejemplo mínimo,\0
+ejemplo-minimo.tarea,Tareas (ejemplo),ejemplo-minimo
+EJM10,Listar tareas (ejemplo),ejemplo-minimo.tarea
+EJM11,Crear tarea (ejemplo),ejemplo-minimo.tarea
+EJM12,Editar tarea (ejemplo),ejemplo-minimo.tarea

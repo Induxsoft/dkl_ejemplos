@@ -1,0 +1,18 @@
+{
+	"id": "ejemplo-minimo",
+	"installable": [
+		"ejemplo-minimo"
+	],
+	"version": "1.0.0",
+	"schema_ver": "1.0.0",
+	"requires": [
+		{
+			"id": "webshell",
+			"min_version": "1.0.0"
+		},
+		{
+			"id": "ventas",
+			"min_version": "1.0.0"
+		}
+	]
+}

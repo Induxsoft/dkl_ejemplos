@@ -2,8 +2,11 @@
 module "Cliente de prueba que simula peticiones HTTP a un sitio sin servidor"
 {
     // Arma un @http_context como el que entrega Devkron FastCGI, resuelve la ruta con el
-    // _protected/routes.map del sitio y ejecuta el programa con include, igual que
-    // devkron-2.0/09-web/probar-servicio.dkl. Así los ejemplos se prueban en consola.
+    // _protected/routes.map del sitio y ejecuta el programa (como devkron-2.0/09-web/probar-servicio.dkl).
+    // Versión para sitios V12 de ../../plomeria/_comun/cliente.dkh: resuelve los destinos "$paquete/…" de
+    // routes.map (relativos a la carpeta de Devkron, como en el servidor), envía HTTP_HOST y REQUEST_METHOD
+    // en mayúsculas y ejecuta cada petición en su propio ámbito (las globales de V12, como
+    // @@_action_context, no pasan de una petición a otra). 02-sitio-sobre-v12 usa su propia copia.
     //
     // Uso en una prueba:
     //   #include "../_comun/cliente.dkh"
@@ -22,9 +25,13 @@ module "Cliente de prueba que simula peticiones HTTP a un sitio sin servidor"
     // ejecuta antes del programa, como lo hace _protected/auth.dk en el servidor.
     @idp = ""
     // Cookies que viajan en la petición (registro nombre → valor), p. ej. __induxsoft_token.
-    ref @cookies = record.create()
+    // (No se llama @cookies: cookies.dkl, que incluye el IdP de V12, usa esa global para las cookies de la
+    // RESPUESTA y la reinicia; con el mismo nombre la prueba reenviaría «token;Path=/;Max-Age=…».)
+    ref @cookies_peticion = record.create()
     @estado = 0
     @respuesta = ""
+    // @mostrar = @false: imprime solo la línea de estado (respuestas largas o que cambian en cada corrida).
+    @mostrar = @true
     @ubicacion = ""
 
     // Ejecuta el programa en una función aparte: corre en su ámbito y un return lo termina.
@@ -99,7 +106,11 @@ module "Cliente de prueba que simula peticiones HTTP a un sitio sin servidor"
                         for j = 0; j < list.count(campos)
                         {
                             get<list.str(campos, j)> : @@(g, list.str(campos, j))
+                            // Como _protected/routing.dk: {param} en el destino se sustituye por su valor.
+                            programa = replace(programa, "{" + list.str(campos, j) + "}", @@(g, "$" + list.str(campos, j)))
                         }
+                        // "$paquete/…" es relativo a la carpeta de Devkron (paquetes V12), como en el servidor.
+                        if findstr(programa, "$") == 0 { return substring(programa, 1, length(programa) - 1) }
                         return path.concat(@sitio, trim(programa, "/"))
                     }
                 }
@@ -111,6 +122,8 @@ module "Cliente de prueba que simula peticiones HTTP a un sitio sin servidor"
     // Hace una petición. url puede traer ?a=b&c=d. cuerpo es JSON (o "").
     pedir::metodo, url, cuerpo
     {
+        // Cada petición empieza sin excepciones pendientes de la anterior.
+        do clear_exceptions()
         ref @http_context = from.json('{"request":{"get":{},"headers":{},"cookies":{}},"response":{"headers":{}},"session":{}}')
         ruta = url
         consulta = ""
@@ -132,16 +145,21 @@ module "Cliente de prueba que simula peticiones HTTP a un sitio sin servidor"
             }
         }
         @http_context<"request/headers/request_method"> : metodo
+        @http_context<"request/headers/REQUEST_METHOD"> : metodo
         @http_context<"request/headers/HTTP_ACCEPT"> : @accept
         @http_context<"request/headers/http_host"> : @host
+        // Las plantillas de V12 (IdP db_idp_v12.dk, SISE) leen HTTP_HOST: los nombres de campo distinguen mayúsculas.
+        @http_context<"request/headers/HTTP_HOST"> : @host
         @http_context<"request/headers/document_root"> : @sitio
         @http_context<"request/headers/REQUEST_URI"> : url
         @http_context<"request/post_string"> : cuerpo
         if @token != "" { @http_context<"request/headers/HTTP_AUTHORIZATION"> : "Bearer " + @token }
-        ref nc = list.create_from_fields(@cookies)
+        // @auth_crudo: encabezado Authorization tal cual (SISE compara el token completo, sin «Bearer »).
+        if isset("@auth_crudo") { if @auth_crudo != "" { @http_context<"request/headers/HTTP_AUTHORIZATION"> : @auth_crudo } }
+        ref nc = list.create_from_fields(@cookies_peticion)
         for i = 0; i < list.count(nc)
         {
-            @http_context<"request/cookies/" + list.str(nc, i)> : @@(@cookies, list.str(nc, i))
+            @http_context<"request/cookies/" + list.str(nc, i)> : @@(@cookies_peticion, list.str(nc, i))
         }
 
         programa = resolver(metodo, ruta, get)
@@ -154,7 +172,9 @@ module "Cliente de prueba que simula peticiones HTTP a un sitio sin servidor"
         else
         {
             if @idp != "" { terminado = ejecutar(path.concat(@sitio, @idp)) }
-            terminado = ejecutar(programa)
+            // runscript: el programa corre con sus propias globales, como cada petición en el servidor (el
+            // contexto de acción de V12, @@_action_context, no pasa de una petición a otra).
+            do runscript(programa, "http_context", @http_context)
             @estado = @@(@http_context, "#response/headers/status")
             if @estado == 0 { @estado = 200 }
             @respuesta = @@(@http_context, "$response/text")
@@ -164,7 +184,7 @@ module "Cliente de prueba que simula peticiones HTTP a un sitio sin servidor"
         linea = metodo + " " + url + " -> " + str(@estado)
         if @ubicacion != "" { linea = linea + " Location: " + @ubicacion }
         do print(linea)
-        if @respuesta != "" { do print("  " + @respuesta) }
+        if @respuesta != "" && @mostrar { do print("  " + @respuesta) }
         return @estado
 
         exception

@@ -1,0 +1,19 @@
+#include "dkli.dkh"
+#!
+program "instalador de ejemplo-minimo"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+
+    // Sin datos iniciales propios (los privilegios van en initial_data/sitem.csv, que se lee aparte).
+    ref @files_to_import = from.json('[]')
+
+    // [] = todos los privilegios de sitem.csv, asignados al grupo de administradores.
+    ref @permissions_to_import = from.json('[]')
+
+    @jobs_group_id = "EJM"
+
+    /*************************************************************************************/
+    #include "v12.install.lib.dk"
+}

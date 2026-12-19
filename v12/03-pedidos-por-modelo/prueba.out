@@ -1,0 +1,38 @@
+== Sin sesión
+GET /portal/mis-pedidos/ -> 401
+  {"message":"Inicie sesión"}
+== Usuario 1 (Cliente Ejemplo): crea un pedido por el modelo de ventas
+POST /portal/pedido/ -> 200
+  {"id":N,"referencia":"P000000","documento":2}
+== Usuario 1: precio y cliente los pone el servidor (lo que mande el cliente se ignora)
+POST /portal/pedido/ -> 200
+  {"id":N,"referencia":"P000000","documento":2}
+POST /portal/pedido/ -> 400
+  {"message":"No existe el producto NO-EXISTE"}
+== Usuario 1: lista y lee lo suyo (modelo declarativo)
+GET /portal/mis-pedidos/ -> 200
+  [{"sys_pk":N,"referencia":"P000000","documento":2,"statusadministrativo":1,"cliente":"Cliente Ejemplo","total":300.00},{"sys_pk":N,"referencia":"P000000","documento":2,"statusadministrativo":1,"cliente":"Cliente Ejemplo","total":100.00}]
+GET /portal/mis-pedidos/N -> 200
+  {"sys_pk":N,"referencia":"P000000","documento":2,"statusadministrativo":1,"cliente":"Cliente Ejemplo","total":300.00,"partidas":[{"producto":"EJ-PROD-01","cantidad":3.00000000,"precio":100.00000000}]}
+  -> documento=2 cliente="Cliente Ejemplo" total=300.00 partidas=[{"producto":"EJ-PROD-01","cantidad":3.00000000,"precio":100.00000000}]
+== Usuario 1: compra (factura) y la procesa; mxcfdi deja location en ext_VD13
+POST /portal/compra/ -> 200
+  {"id":N,"referencia":"F000000","documento":4}
+PUT /portal/compra/N?_view=procesar -> 200
+  {"id":N,"referencia":"F000000","statusadministrativo":3,"siguiente":"/!/mxcfdi/emision/ventas/factura/?doc=N"}
+  -> statusadministrativo=3 siguiente="/!/mxcfdi/emision/ventas/factura/?doc=N"
+== Procesar otra vez: el modelo de ventas lo rechaza
+PUT /portal/compra/N?_view=procesar -> 500
+  {"message":"No es posible continuar, el documento ya ha sido procesado."}
+== Usuario 2 (Otro Cliente Ejemplo): no ve lo del cliente 1
+GET /portal/mis-pedidos/ -> 200
+  []
+GET /portal/mis-pedidos/N -> 404
+  {"message":"Elemento no encontrado: {\"_entities_type\":\"mis-pedidos\",\"_entity_id\":\"N\",\"_portal_uid\":\"ej.portal2\",\"_portal_host\":\"pedidos.localhost\",\"_operation\":\"read\"}"}
+PUT /portal/compra/N?_view=procesar -> 404
+  {"message":"Documento no encontrado"}
+== Con ?_location=conservar el encabezado llega tal cual (otra factura)
+POST /portal/compra/ -> 200
+  {"id":N,"referencia":"F000000","documento":4}
+PUT /portal/compra/N?_view=procesar&_location=conservar -> 200 Location: /!/mxcfdi/emision/ventas/factura/?doc=N
+  {"id":N,"referencia":"F000000","statusadministrativo":3,"siguiente":"/!/mxcfdi/emision/ventas/factura/?doc=N"}

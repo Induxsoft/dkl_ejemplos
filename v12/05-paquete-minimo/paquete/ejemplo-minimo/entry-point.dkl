@@ -1,0 +1,45 @@
+#include "dkli.dkh"
+#!
+module "Punto de entrada CRUD-L de ejemplo-minimo"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "dbr.apps.dkl"
+    #include "dbr.events.dkl"
+    #include "dbr.security.dkl"
+    #include "crudl/crudl.dk"
+
+    @base_path = "ejemplo-minimo"
+    @path_root = ""
+
+    // Dentro del webshell: sin sesión, a la página de sesión perdida (o a la raíz).
+    if @@(@http_context, "$session/user/ids") == ""
+    {
+        if file.exists("webshell/lost.dk") { include "webshell/lost.dk" }
+        else { @http_context<"response/headers/location"> : "/" }
+        return
+    }
+
+    // /!/ejemplo-minimo/<_program>/… → entidad (routes.json)
+    do crudl.loadRoutesJSON()
+
+    @dbmvc_path = "crudl/"
+    @auto_crud = @true
+    @db_engine = "MY_SQL"
+    @list_view = "list.dk"
+    @form_view = "form.dk"
+    @error_view = "error.dk"
+    @entity_id_blank = "_new"
+    @dkl_view_ext = ".dk"
+    @websencia_ext = ".jsnwm"
+
+    // Conexión de la sesión (la deja el IdP del sitio V12): sin conexión constante.
+    @crudl.qname = ""
+    @crudl.user = ""
+    @crudl.pwd = ""
+    @ws = @@(@http_context, "request/get/ws")
+    @crudl.access_privilege = '{"access":[{"workspace":"' + @ws + '"}]}'
+
+    #include "crudl/controller.dkl"
+}

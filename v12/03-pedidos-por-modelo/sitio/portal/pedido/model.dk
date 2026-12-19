@@ -1,0 +1,26 @@
+#include "dkli.dkh"
+#!
+module "Pedido del cliente, se crea con el modelo de ventas"
+{
+    // El modelo del paquete ventas, instalado en el mismo servidor (ruta relativa a la carpeta de Devkron).
+    #include "ventas/venta/model.dk"
+    #include "../_lib/portal.dk"
+
+    crear_pedido::&db, &params, &data
+    {
+        return Portal.crear(db, params, data, @cPedido)
+    }
+
+    // POST /portal/pedido/ crea; leer y listar se hace en mis-pedidos.
+    point @create to crear_pedido
+    // CRUD-L relee lo creado con @read: se lee con el modelo de ventas, pero solo si es del cliente.
+    leer_pedido::&db, &params
+    {
+        do Portal.propio(db, params, @cPedido)
+        return Venta.read(db, params)
+    }
+    point @read to leer_pedido
+    ref @list = @null
+    ref @update = @null
+    ref @delete = @null
+}

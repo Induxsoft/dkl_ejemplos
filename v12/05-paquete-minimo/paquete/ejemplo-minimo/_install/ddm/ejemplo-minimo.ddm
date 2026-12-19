@@ -1,0 +1,23 @@
+#include "ddm.dkh"
+model "ejemplo.minimo"
+{
+    // Tablas propias del paquete, todas con el prefijo ejm_ (nunca se modifican tablas de otros paquetes).
+    #include "induxsoft.abstracts.ddm"
+
+    entity "ejm_tarea" : "TableModel"
+    {
+        @"titulo" string(120) required
+        @"notas" string(1000)
+        @"hecha" bool
+        // Venta que originó la tarea (la llena el manejador de eventos). Entero sin FK: el paquete no
+        // ata su modelo al de ventas.
+        @"iventa" int
+    }
+
+    entity "ejm_paso" : "TableModel"
+    {
+        @"fk_tarea" ref:"ejm_tarea" required
+        @"descripcion" string(250) required
+        @"hecho" bool
+    }
+}
