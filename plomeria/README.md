@@ -16,6 +16,7 @@ comentario que la justifica.
 | [06-lista-con-filtros](06-lista-con-filtros/README.md) | filtros enlazados, `ftext()`, orden por lista blanca |
 | [07-respuesta-json-y-html](07-respuesta-json-y-html/README.md) | JSON y HTML (vistas, PRG, `_redirect=disabled`) |
 | [08-routes-json](08-routes-json/README.md) | `routes.json` y `crudl.routes.*` |
+| [09-install-model](09-install-model/README.md) | Evolución del modelo con `install-model`: compatible, incompatible (aborta) y el `NOT NULL` que se pierde al ampliar |
 
 ## Requisitos
 

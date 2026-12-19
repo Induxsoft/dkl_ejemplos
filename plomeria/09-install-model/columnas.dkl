@@ -1,0 +1,19 @@
+// Muestra las columnas de las tablas del ejemplo (lectura de information_schema, solo para la prueba).
+#include "dkli.dkh"
+#!
+program "columnas"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+
+    ref args = commandline("=")
+    ref db = dbr.open(@@(args, "$qn"))
+    ref filas = dbr.list(db, "select table_name t, column_name c, column_type ty, is_nullable n from information_schema.columns where table_schema=database() and table_name like 'im\\_%' and column_name not like 'sys\\_%' order by table_name, ordinal_position", @null)
+    for i = 0; i < list.count(filas)
+    {
+        ref f = list.obj(filas, i)
+        do print("   " + @@(f, "$t") + "." + @@(f, "$c") + " " + @@(f, "$ty") + ifstr(@@(f, "$n") == "NO", " not null", ""))
+    }
+    do dbr.close(db)
+}

@@ -1,0 +1,12 @@
+#include "ddm.dkh"
+model "ejemplo.inventario"
+{
+    // Versión 1: una tabla de artículos.
+    #include "induxsoft.abstracts.ddm"
+
+    entity "im_articulo" : "TableModel"
+    {
+        @"codigo" string(20) required unique
+        @"nombre" string(60) required
+    }
+}

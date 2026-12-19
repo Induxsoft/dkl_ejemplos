@@ -13,6 +13,7 @@
 #
 # Por cada ejemplo NN-*/: instala modelo.ddm, deja (y luego borra) _config/<host>.json y un enlace a
 # connections.xml, ejecuta prueba.dkl y compara su salida con prueba.out.
+# Si la carpeta trae prueba.sh en lugar de prueba.dkl, lo corre (con DKROOT, QN y DKL) y compara igual.
 # Cabeceras que lee de prueba.dkl:  // host: <host>   // tablas: t1,t2 (se vacían antes)
 
 set -u
@@ -43,6 +44,16 @@ dkl_en "$RAIZ" _comun/preparar.dkl "qn=$QN" "pwd=$PWD_SERVICIO" | grep -v '^$' |
 for dir in "$RAIZ"/[0-9][0-9]-*/; do
     dir="${dir%/}"; nombre="$(basename "$dir")"
     [ -n "$FILTRO" ] && [ "$nombre" != "$FILTRO" ] && continue
+    if [ ! -f "$dir/prueba.dkl" ] && [ -x "$dir/prueba.sh" ]; then
+        # Ejemplo que no es de CRUD-L (09-install-model): un guion propio con DKROOT, QN y DKL.
+        ln -sf "$DKROOT/connections.xml" "$dir/connections.xml"
+        real="$(cd "$dir" && DKROOT="$DKROOT" QN="$QN" DKL="$DKL" ./prueba.sh 2>&1 | normalizar)"
+        rm -f "$dir/connections.xml"
+        if [ $REGENERAR -eq 1 ]; then printf '%s\n' "$real" > "$dir/prueba.out"; ok=$((ok+1)); continue; fi
+        if [ "$real" == "$(cat "$dir/prueba.out" 2>/dev/null)" ]; then ok=$((ok+1))
+        else mal=$((mal+1)); fallas+=("$nombre"); diff <(printf '%s\n' "$real") "$dir/prueba.out" | head -20; fi
+        continue
+    fi
     [ -f "$dir/prueba.dkl" ] || continue
     host="$(grep -m1 '^// host:' "$dir/prueba.dkl" | sed 's#^// host:##' | tr -d ' ')"
     tablas="$(grep -m1 '^// tablas:' "$dir/prueba.dkl" | sed 's#^// tablas:##' | tr -d ' ')"

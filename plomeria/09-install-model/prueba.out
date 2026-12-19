@@ -1,0 +1,21 @@
+== install-model modelo-v1.ddm
+tabla creada: im_articulo
+Modelo instalado con éxito
+   im_articulo.codigo varchar(20) not null
+   im_articulo.nombre varchar(60) not null
+== install-model modelo-v2.ddm
+tabla creada: im_almacen
+campo modificado: nombre en im_articulo
+nuevo campo: existencia en im_articulo
+Modelo instalado con éxito
+   im_almacen.nombre varchar(60) not null
+   im_articulo.codigo varchar(20) not null
+   im_articulo.nombre varchar(120)
+   im_articulo.existencia decimal(18,4)
+== install-model modelo-v3.ddm
+{"table":"im_articulo","column":"unidad","action":"incompatible","message":"No se puede a\u00F1adir el campo porque tiene establecido el atributo 'required' o es 'PrimaryKey'."}
+{99} No es posible instalar el modelo, se encontraron incompatibilidades.[Ln= 258]
+   im_almacen.nombre varchar(60) not null
+   im_articulo.codigo varchar(20) not null
+   im_articulo.nombre varchar(120)
+   im_articulo.existencia decimal(18,4)

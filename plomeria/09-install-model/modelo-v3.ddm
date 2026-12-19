@@ -1,0 +1,22 @@
+#include "ddm.dkh"
+model "ejemplo.inventario"
+{
+    // Versión 3 (incompatible): una columna obligatoria nueva en una tabla que ya existe.
+    // DDM no tiene valor por omisión, así que las filas existentes no la cumplirían: install-model
+    // aborta antes de ejecutar DDL y no aplica nada (ni lo compatible que venga junto).
+    #include "induxsoft.abstracts.ddm"
+
+    entity "im_articulo" : "TableModel"
+    {
+        @"codigo" string(20) required unique
+        @"nombre" string(120) required
+        @"existencia" decimal(18,4)
+        @"unidad" string(10) required
+    }
+
+    entity "im_almacen" : "TableModel"
+    {
+        @"nombre" string(60) required
+        @"ubicacion" string(120)
+    }
+}

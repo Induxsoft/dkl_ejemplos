@@ -1,0 +1,21 @@
+// Preparación de la prueba (no es parte del ejemplo): deja la base de pruebas como si nunca se
+// hubiera instalado este modelo. Borra las tablas im_* y el registro de modelos (sys_model_log, sys_model_ddl_log, sys_packs):
+// install-model compara contra el último modelo registrado, no contra la base, y sin registro lo
+// vuelve a inferir de las tablas que existan. SOLO para una base de pruebas.
+#include "dkli.dkh"
+#!
+program "reiniciar base de pruebas"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+
+    ref args = commandline("=")
+    ref db = dbr.open(@@(args, "$qn"))
+    do dbr.execute(db, "drop table if exists im_almacen", @null)
+    do dbr.execute(db, "drop table if exists im_articulo", @null)
+    do dbr.execute(db, "drop table if exists sys_model_ddl_log", @null)
+    do dbr.execute(db, "drop table if exists sys_model_log", @null)
+    do dbr.execute(db, "drop table if exists sys_packs", @null)
+    do dbr.close(db)
+}

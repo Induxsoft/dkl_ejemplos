@@ -1,0 +1,18 @@
+#include "ddm.dkh"
+model "ejemplo.inventario"
+{
+    // Versión 2 (compatible): se amplía nombre, se agrega una columna opcional y una tabla nueva.
+    #include "induxsoft.abstracts.ddm"
+
+    entity "im_articulo" : "TableModel"
+    {
+        @"codigo" string(20) required unique
+        @"nombre" string(120) required
+        @"existencia" decimal(18,4)
+    }
+
+    entity "im_almacen" : "TableModel"
+    {
+        @"nombre" string(60) required
+    }
+}
