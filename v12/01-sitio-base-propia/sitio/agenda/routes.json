@@ -1,0 +1,9 @@
+[
+  {
+    "pattern": "/recurso",
+    "routes": [
+      { "route": "contactos", "entity_type": "contacto" },
+      { "route": "citas", "entity_type": "cita" }
+    ]
+  }
+]

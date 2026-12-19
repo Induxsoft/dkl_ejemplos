@@ -1,0 +1,81 @@
+#include "dkli.dkh"
+#!
+module "Modelo del pedido con sus partidas"
+{
+    @table_name = "pd_pedido"
+    @create_exclude_fields = "sys_pk,sys_guid,sys_dtcreated,sys_user"
+    @update_exclude_fields = "sys_guid,sys_dtcreated,sys_user"
+
+    // El detalle: tabla, campo que apunta al maestro y consulta para leerlo. La consulta corre
+    // con el registro maestro como parámetros, por eso puede usar @sys_pk.
+    // El nombre del miembro ("partidas") es el nombre del arreglo en el JSON de entrada y salida.
+    sel_partidas = "select sys_pk, sys_recver, producto, cantidad, precio from pd_partida where pedido=@sys_pk order by sys_pk"
+
+    // Dos descripciones del mismo detalle: en el alta no se aceptan sys_pk ni sys_recver del
+    // cliente (toda fila es nueva); en la modificación sí, porque dicen qué fila se actualiza.
+    // "pedido" no está en ninguna: el marco lo llena con la llave del maestro.
+    ref @partidas_alta = entity.child("pd_partida", "pedido", sel_partidas)
+    @partidas_alta<"fields"> : "producto,cantidad,precio"
+    ref @partidas_mod = entity.child("pd_partida", "pedido", sel_partidas)
+    @partidas_mod<"fields"> : "sys_pk,sys_recver,producto,cantidad,precio"
+
+    @childs<"partidas*"> : @partidas_mod
+
+    crear_pedido::&db, &params, &data
+    {
+        @childs<"partidas*"> : @partidas_alta
+        ref r = entity.create(db, params, data)
+        return r
+    }
+
+    // Una fila con sys_pk se actualiza por su sys_pk, sin mirar a qué pedido pertenece: si el
+    // cliente manda el sys_pk de una partida de otro pedido, el marco la movería a este.
+    // Por eso la modificación revisa antes que cada sys_pk sea de una partida de este pedido.
+    modificar_pedido::&db, &params, &data
+    {
+        @childs<"partidas*"> : @partidas_mod
+        if field.exist(data, "partidas")
+        {
+            ref actual = entity.read(db, params)
+            ref propias = @@(actual, "&partidas")
+            ref nuevas = @@(data, "&partidas")
+            for i = 0; i < list.count(nuevas)
+            {
+                ref fila = list.obj(nuevas, i)
+                pk = parse.num(field.dstr(fila, "sys_pk", "0"))
+                if pk > 0
+                {
+                    if not(dbr.ExistEntityInList(propias, "sys_pk", str(pk)))
+                    {
+                        do rise_error(422, "La partida " + str(pk) + " no es de este pedido")
+                    }
+                }
+            }
+        }
+        ref r = entity.update(db, params, data)
+        return r
+    }
+
+    // La baja del maestro no borra el detalle (y la llave foránea la impediría). Se vacía el
+    // detalle con la misma función del marco que guarda las partidas (un arreglo vacío borra
+    // todas) y luego se borra el maestro, todo en una transacción.
+    borrar_pedido::&db, &params
+    {
+        @use_transaction = @false
+        do dbr.begin(db)
+        do dbr.updateDetails(db, @partidas_mod, parse.num(@@(params, "$_entity_id")), list.create())
+        do entity.delete(db, params)
+        do dbr.commit(db)
+        return @null
+
+        exception
+        {
+            if dbr.in_transaction(db) { do dbr.rollback(db) }
+            do rise_error(last_error_code(), last_error())
+        }
+    }
+
+    point @create to crear_pedido
+    point @update to modificar_pedido
+    point @delete to borrar_pedido
+}

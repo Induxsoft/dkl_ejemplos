@@ -1,0 +1,43 @@
+-- sin sesión, la agenda no responde
+GET /agenda/contactos/ -> 401
+  {"message":"Debe iniciar sesión"}
+-- registro (entidad CRUD-L 'registro', solo alta)
+POST /cuenta/registro -> 200
+  {"usuario":"ana","nombre":"Ana Ejemplo"}
+POST /cuenta/registro -> 409
+  {"message":"{409} El usuario ya existe[Ln= 21]"}
+GET /cuenta/registro -> 404
+  (sin regla en routes.map)
+-- entrar
+POST /cuenta/entrar -> 401
+  {"message":"Usuario o contraseña incorrectos"}
+POST /cuenta/entrar -> 200
+  {"ids":"…","usuario":"ana"}
+token de 32 caracteres: sí
+-- agenda con Authorization: Bearer <token>
+POST /agenda/contactos/ -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"nombre":"Cliente Ejemplo","telefono":"555-0101","correo":null}
+POST /agenda/citas/ -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"contacto":1,"inicio":"2027-01-15T10:00:00Z","minutos":45,"asunto":"Corte y peinado","contacto_nombre":"Cliente Ejemplo"}
+POST /agenda/citas/ -> 200
+  {"sys_pk":2,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"contacto":1,"inicio":"2027-02-01T09:30:00Z","minutos":30,"asunto":"Revisi\u00F3n","contacto_nombre":"Cliente Ejemplo"}
+PUT /agenda/citas/1 -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":1,"sys_deleted":null,"sys_lock":null,"contacto":1,"inicio":"2027-01-15T10:00:00Z","minutos":60,"asunto":"Corte y peinado","contacto_nombre":"Cliente Ejemplo"}
+GET /agenda/citas/?desde=2027-01-20 -> 200
+  [{"sys_pk":2,"inicio":"2027-02-01T09:30:00Z","minutos":30,"asunto":"Revisi\u00F3n","contacto_nombre":"Cliente Ejemplo"}]
+GET /agenda/otra/ -> 404
+  {"message":"{404} Elemento no encontrado[Ln= 167]"}
+GET /agenda/otra/?_entities_type=tuser -> 404
+  {"message":"{404} Elemento no encontrado[Ln= 167]"}
+-- la misma sesión con la cookie __induxsoft_token (como un navegador)
+GET /agenda/citas/1 -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":1,"sys_deleted":null,"sys_lock":null,"contacto":1,"inicio":"2027-01-15T10:00:00Z","minutos":60,"asunto":"Corte y peinado","contacto_nombre":"Cliente Ejemplo"}
+-- salir y comprobar que el token ya no sirve
+POST /cuenta/salir -> 200
+  {"ok":true}
+GET /agenda/citas/ -> 401
+  {"message":"Debe iniciar sesión"}
+GET /agenda/citas/ -> 401
+  {"message":"Debe iniciar sesión"}
+POST /cuenta/salir -> 401
+  {"message":"Debe iniciar sesión"}

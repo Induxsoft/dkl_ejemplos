@@ -19,6 +19,21 @@ module "Punto de entrada CRUD-L de la agenda"
     do crudl.load_config()
     do crudl.loadRoutesJSON()
 
+    // Solo se atienden las entidades que tienen model.dk. Sin esta guarda, el marco atiende como
+    // entidad cualquier tabla de la conexión (/agenda/tuser/ listaría los usuarios con sus
+    // contraseñas cifradas), y @auto_crud = @false no lo evita: controller.dkl lo vuelve a poner
+    // en @true al incluirse.
+    entidad = @@(@http_context, "$request/get/_entities_type")
+    modelo = path.concat(path.concat(path.concat(@path_root, @base_path), entidad), "model.dk")
+    if entidad == "" || contains(entidad, ".") || contains(entidad, "/") || contains(entidad, "\\") || not(file.exists(modelo))
+    {
+        @http_context<"response/headers/status"> : 404
+        @http_context<"response/headers/content-type"> : "application/json;charset=utf-8"
+        @http_context<"response/output"> : "text"
+        @http_context<"response/text"> : '{"message":"Entidad no definida"}'
+        return
+    }
+
     @dbmvc_path = "crudl/"
     @auto_crud = @true
     @db_engine = "MY_SQL"

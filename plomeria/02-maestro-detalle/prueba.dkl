@@ -1,0 +1,31 @@
+// host: tienda.localhost
+// tablas: pd_partida,pd_pedido
+// Propósito: maestro-detalle con @childs (pedido y partidas): alta con partidas, modificación que
+// agrega, cambia y quita filas, miembro ausente que no toca el detalle, y baja con su detalle.
+#include "dkli.dkh"
+#!
+program "prueba maestro-detalle"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "../_comun/cliente.dkh"
+
+    @sitio = "sitio"
+    @host = "tienda.localhost"
+
+    // Alta del pedido con dos partidas, en una sola transacción.
+    do pedir("POST", "/tienda/pedido/", '{"folio":"P-001","cliente":"Contacto Uno","partidas":[{"producto":"Tornillo","cantidad":10,"precio":1.5},{"producto":"Tuerca","cantidad":10,"precio":0.5}]}')
+    // Sin "partidas" en la carga útil, el detalle no se toca.
+    do pedir("PUT", "/tienda/pedido/1", '{"cliente":"Contacto Dos","sys_recver":0}')
+    // Con "partidas": la 1 se modifica, la 2 (ausente) se borra y la que no trae sys_pk se agrega.
+    do pedir("PUT", "/tienda/pedido/1", '{"sys_recver":1,"partidas":[{"sys_pk":1,"sys_recver":0,"producto":"Tornillo","cantidad":20,"precio":1.5},{"producto":"Arandela","cantidad":5,"precio":0.2}]}')
+    // En el alta se ignora el sys_pk de una partida: siempre se inserta una fila nueva.
+    do pedir("POST", "/tienda/pedido/", '{"folio":"P-002","partidas":[{"sys_pk":1,"producto":"Clavo","cantidad":100,"precio":0.1}]}')
+    // Una partida de otro pedido se rechaza (validación del modelo, 422).
+    do pedir("PUT", "/tienda/pedido/2", '{"sys_recver":0,"partidas":[{"sys_pk":1,"sys_recver":1,"producto":"Tornillo","cantidad":1,"precio":1}]}')
+    // Baja del pedido 2 con su detalle, y lectura del pedido 1 (no cambió).
+    do pedir("DELETE", "/tienda/pedido/2", "")
+    do pedir("GET", "/tienda/pedido/2", "")
+    do pedir("GET", "/tienda/pedido/1", "")
+}

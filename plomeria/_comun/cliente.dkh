@@ -108,7 +108,24 @@ module "Cliente de prueba que simula peticiones HTTP a un sitio sin servidor"
         return ""
     }
 
-    // Hace una petición. url puede traer ?a=b&c=d. cuerpo es JSON (o "").
+    // Decodifica %xx de un valor de la URL o de un formulario.
+    do _map_function(-1, "System.Uri", "UnescapeDataString", "cliente.decodificar", "System.String", "$")
+
+    // Parte "a=1&b=2" (valores con %xx) en los campos de un registro.
+    cliente.pares::texto, &destino
+    {
+        ref pares = split(texto, "&")
+        for i = 0; i < list.count(pares)
+        {
+            par = list.str(pares, i)
+            e = findstr(par, "=")
+            if e > 0 { destino<cliente.decodificar(substring(par, 0, e))> : cliente.decodificar(substring(par, e + 1, length(par) - e - 1)) }
+        }
+    }
+
+    // Hace una petición. url puede traer ?a=b&c=d. cuerpo es JSON, "" o, si empieza con "form:",
+    // un formulario x-www-form-urlencoded ("form:a=1&b=2"), que llega en request/post como el de
+    // un navegador.
     pedir::metodo, url, cuerpo
     {
         ref @http_context = from.json('{"request":{"get":{},"headers":{},"cookies":{}},"response":{"headers":{}},"session":{}}')
@@ -121,22 +138,19 @@ module "Cliente de prueba que simula peticiones HTTP a un sitio sin servidor"
             consulta = substring(url, q + 1, length(url) - q - 1)
         }
         ref get = @@(@http_context, "&request/get")
-        if consulta != ""
-        {
-            ref pares = split(consulta, "&")
-            for i = 0; i < list.count(pares)
-            {
-                par = list.str(pares, i)
-                e = findstr(par, "=")
-                if e > 0 { get<substring(par, 0, e)> : substring(par, e + 1, length(par) - e - 1) }
-            }
-        }
+        if consulta != "" { do cliente.pares(consulta, get) }
         @http_context<"request/headers/request_method"> : metodo
         @http_context<"request/headers/HTTP_ACCEPT"> : @accept
         @http_context<"request/headers/http_host"> : @host
         @http_context<"request/headers/document_root"> : @sitio
         @http_context<"request/headers/REQUEST_URI"> : url
-        @http_context<"request/post_string"> : cuerpo
+        if findstr(cuerpo, "form:") == 0
+        {
+            ref post = record.create()
+            do cliente.pares(substring(cuerpo, 5, length(cuerpo) - 5), post)
+            @http_context<"request/post*"> : post
+        }
+        else { @http_context<"request/post_string"> : cuerpo }
         if @token != "" { @http_context<"request/headers/HTTP_AUTHORIZATION"> : "Bearer " + @token }
         ref nc = list.create_from_fields(@cookies)
         for i = 0; i < list.count(nc)
@@ -156,10 +170,12 @@ module "Cliente de prueba que simula peticiones HTTP a un sitio sin servidor"
             if @idp != "" { terminado = ejecutar(path.concat(@sitio, @idp)) }
             terminado = ejecutar(programa)
             @estado = @@(@http_context, "#response/headers/status")
-            if @estado == 0 { @estado = 200 }
             @respuesta = @@(@http_context, "$response/text")
             @ubicacion = @@(@http_context, "$response/headers/Location")
             if @ubicacion == "" { @ubicacion = @@(@http_context, "$response/headers/location") }
+            // Sin estado explícito, el servidor responde 200, o 302 si hay Location (nginx).
+            if @estado == 0 && @ubicacion != "" { @estado = 302 }
+            if @estado == 0 { @estado = 200 }
         }
         linea = metodo + " " + url + " -> " + str(@estado)
         if @ubicacion != "" { linea = linea + " Location: " + @ubicacion }

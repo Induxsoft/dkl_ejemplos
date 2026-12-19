@@ -1,0 +1,18 @@
+POST /caja/gasto/ -> 422
+  {"message":"{422} Falta el concepto[Ln= 14]"}
+POST /caja/gasto/ -> 422
+  {"message":"{422} El importe debe ser mayor que cero[Ln= 18]"}
+POST /caja/gasto/ -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"concepto":"Papeler\u00EDa","importe":120.50}
+PUT /caja/gasto/1 -> 422
+  {"message":"{422} El importe debe ser mayor que cero[Ln= 18]"}
+PUT /caja/gasto/1 -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":1,"sys_deleted":null,"sys_lock":null,"concepto":"Papeler\u00EDa","importe":99.90}
+PUT /caja/gasto/1 -> 500
+  {"message":"{500} {500} {1} Error en 'dbr.save. (Save Error. No fue posible actualizar la entidadException has been thrown by the target of an invocation.) [entity.dk][Ln= 179][Ln= 199][Ln= 46]"}
+DELETE /caja/gasto/1 -> 404
+  {"message":"{404} Operaci\u00F3n no admitida[Ln= 202]"}
+POST /caja/bitacora/ -> 404
+  {"message":"{404} Operaci\u00F3n no admitida[Ln= 192]"}
+GET /caja/bitacora/ -> 200
+  [{"gasto":1,"accion":"alta","importe":120.50},{"gasto":1,"accion":"cambio","importe":99.90}]

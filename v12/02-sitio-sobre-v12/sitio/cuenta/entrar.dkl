@@ -1,0 +1,47 @@
+#include "dkli.dkh"
+#!
+module "Entrar con un usuario V12 (interno o externo de userext)"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "cookies.dkl"
+    #include "puente.dk"
+
+    // POST /cuenta/entrar {"usuario":"<userid V12 o correo de userext>","pwd":"…"}
+    // dbr.login pide el userid. Los usuarios externos no lo conocen (userext lo genera): con un
+    // correo, se busca su userid con la sesión de servicio (lectura, parte del inicio de sesión).
+    ref datos = from.json(@@(@http_context, "$request/post_string"))
+    usuario = trim(@@(datos, "$usuario"))
+    ref cfg = puente.config()
+
+    if contains(usuario, "@")
+    {
+        ref srv = puente.sesion_servicio(cfg)
+        new p
+        {
+            @"correo": tolower(usuario)
+        }
+        usuario = dbr.str(srv, "select u.userid from tuser u inner join tuserpro p on p.ref_user=u.sys_pk where p.email=@correo and ifnull(u.sys_deleted,0)=0 limit 1;", p)
+        do puente.cerrar(srv)
+    }
+
+    do dbr.setHashUnicode(@true)
+    ref db = dbr.login(@@(cfg, "$qname"), usuario, @@(datos, "$pwd"))
+    token = dbr.getSID(db)
+    do dbr.close(db)
+
+    // Navegador: cookie del host (el IdP db_idp_v12.dk la lee). API: el mismo token como Bearer.
+    do cookie.set("__induxsoft_token", token)
+    new r
+    {
+        @"ids": token
+    }
+    do puente.responder(200, r)
+
+    exception
+    {
+        do pop_exception()
+        do puente.error(401, "Usuario o contraseña incorrectos")
+    }
+}

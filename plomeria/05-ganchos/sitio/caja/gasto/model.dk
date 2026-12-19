@@ -1,0 +1,73 @@
+#include "dkli.dkh"
+#!
+module "Modelo del gasto con ganchos antes y después"
+{
+    @table_name = "ga_gasto"
+    @create_exclude_fields = "sys_pk,sys_guid,sys_dtcreated,sys_user,sys_deleted"
+    @update_exclude_fields = "sys_guid,sys_dtcreated,sys_user,sys_deleted"
+
+    // Gancho «antes»: valida y normaliza. Un error con código >= 400 sale como estado HTTP.
+    antes_de_guardar::&data, es_alta
+    {
+        if es_alta || field.exist(data, "concepto")
+        {
+            data<"concepto"> : trim(@@(data, "$concepto"))
+            if @@(data, "$concepto") == "" { do rise_error(422, "Falta el concepto") }
+        }
+        if es_alta || field.exist(data, "importe")
+        {
+            if @@(data, "#importe") <= 0 { do rise_error(422, "El importe debe ser mayor que cero") }
+        }
+    }
+
+    // Gancho «después»: corre dentro de la misma transacción; si falla, no queda nada.
+    despues_de_guardar::&db, &gasto, accion
+    {
+        new b
+        {
+            @"gasto": @@(gasto, "#sys_pk")
+            @"accion": accion
+            @"importe": @@(gasto, "#importe")
+        }
+        do dbr.save(db, "ga_bitacora", b)
+    }
+
+    // El modelo genérico abre y cierra su propia transacción; para que el gancho «después»
+    // quede dentro, se apaga la suya (@use_transaction) y la maneja esta función.
+    guardar::&db, &params, &data, accion
+    {
+        @use_transaction = @false
+        do dbr.begin(db)
+        if accion == "alta" { ref gasto = entity.create(db, params, data) }
+        else { ref gasto = entity.update(db, params, data) }
+        do despues_de_guardar(db, gasto, accion)
+        do dbr.commit(db)
+        return gasto
+
+        exception
+        {
+            if dbr.in_transaction(db) { do dbr.rollback(db) }
+            do rise_error(last_error_code(), last_error())
+        }
+    }
+
+    // Lo que atiende cada operación: gancho «antes» y luego el guardado con su gancho «después».
+    crear_gasto::&db, &params, &data
+    {
+        do antes_de_guardar(data, @true)
+        ref r = guardar(db, params, data, "alta")
+        return r
+    }
+
+    modificar_gasto::&db, &params, &data
+    {
+        do antes_de_guardar(data, @false)
+        ref r = guardar(db, params, data, "cambio")
+        return r
+    }
+
+    point @create to crear_gasto
+    point @update to modificar_gasto
+    // Un gasto no se borra: sin puntero, el marco responde 404 «Operación no admitida».
+    ref @delete = @null
+}

@@ -1,0 +1,40 @@
+// host: agenda.localhost
+// tablas: lf_tarea
+// Propósito: lista con filtros opcionales en parámetros enlazados, consulta compuesta con ftext()
+// y orden por lista blanca.
+#include "dkli.dkh"
+#!
+program "prueba lista con filtros"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "../_comun/cliente.dkh"
+
+    @sitio = "sitio"
+    @host = "agenda.localhost"
+
+    new altas
+    {$$
+        "lista": [
+            {"titulo": "Llamar a Contacto Uno", "estado": "pendiente", "prioridad": 2},
+            {"titulo": "Enviar cotización", "estado": "pendiente", "prioridad": 5},
+            {"titulo": "Llamar a Contacto Dos", "estado": "hecha", "prioridad": 1},
+            {"titulo": "Revisar inventario", "estado": "pendiente", "prioridad": 3}
+        ]
+    $$}
+    ref l = @@(altas, "&lista")
+    for i = 0; i < list.count(l)
+    {
+        estado = pedir("POST", "/agenda/tarea/", to.json(list.obj(l, i)))
+    }
+
+    do pedir("GET", "/agenda/tarea/", "")
+    do pedir("GET", "/agenda/tarea/?estado=pendiente&orden=-prioridad", "")
+    do pedir("GET", "/agenda/tarea/?texto=Llamar&orden=prioridad", "")
+    do pedir("GET", "/agenda/tarea/?prioridad_min=3&max=1&orden=-prioridad", "")
+    // Intentos de inyección: el texto es un parámetro enlazado (no encuentra nada) y el orden
+    // no está en la lista blanca (400).
+    do pedir("GET", "/agenda/tarea/?texto=x'or'1'='1", "")
+    do pedir("GET", "/agenda/tarea/?orden=sys_pk;drop", "")
+}

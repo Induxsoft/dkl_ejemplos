@@ -1,0 +1,14 @@
+#include "dkli.dkh"
+#!
+module "Modelo clientes (los clientes de V12 ligados al usuario de la sesión (usrcli))"
+{
+    // usrcli liga usuario <-> cliente <-> host ("*" = cualquier sitio). El enlace lo da de alta
+    // alguien con el privilegio XU21 por el modelo usrclient de userext (/userext/usrclient/).
+    @table_name = "usrcli"
+    @list_query = "select c.codigo, c.nombre, uc.host from sys_session s inner join usrcli uc on uc.usuario=s.iuser inner join cliente c on c.sys_pk=uc.cliente where s.sys_guid=@_ids and uc.host in (@_host, '*') and ifnull(uc.sys_deleted,0)=0 order by c.nombre;"
+    ref @create = @null
+    ref @read = @null
+    ref @update = @null
+    ref @delete = @null
+    ref @blank = @null
+}

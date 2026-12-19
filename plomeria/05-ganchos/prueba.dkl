@@ -1,0 +1,30 @@
+// host: caja.localhost
+// tablas: ga_bitacora,ga_gasto
+// Propósito: ganchos antes y después alrededor del modelo genérico (validación con 422, bitácora
+// en la misma transacción) y operaciones prohibidas con point ... to @null.
+#include "dkli.dkh"
+#!
+program "prueba ganchos"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "../_comun/cliente.dkh"
+
+    @sitio = "sitio"
+    @host = "caja.localhost"
+
+    // El gancho «antes» rechaza: 422 y no se guarda nada.
+    do pedir("POST", "/caja/gasto/", '{"concepto":"  ","importe":10}')
+    do pedir("POST", "/caja/gasto/", '{"concepto":"Papelería","importe":0}')
+    // Válido: el concepto se guarda sin espacios y el gancho «después» escribe la bitácora.
+    do pedir("POST", "/caja/gasto/", '{"concepto":"  Papelería ","importe":120.5}')
+    do pedir("PUT", "/caja/gasto/1", '{"importe":-1,"sys_recver":0}')
+    do pedir("PUT", "/caja/gasto/1", '{"importe":99.9,"sys_recver":0}')
+    // Si la modificación falla en la base (sys_recver viejo), la bitácora tampoco se escribe.
+    do pedir("PUT", "/caja/gasto/1", '{"importe":80,"sys_recver":0}')
+    // Operaciones prohibidas.
+    do pedir("DELETE", "/caja/gasto/1", "")
+    do pedir("POST", "/caja/bitacora/", '{"gasto":1,"accion":"inventada"}')
+    do pedir("GET", "/caja/bitacora/", "")
+}

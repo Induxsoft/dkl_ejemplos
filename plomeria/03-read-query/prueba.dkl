@@ -1,0 +1,32 @@
+// host: agenda.localhost
+// tablas: rq_contacto,rq_categoria
+// Propósito: @read_query y @list_query con join a un catálogo, filtrando sys_deleted, y baja
+// lógica con @custom_delete.
+#include "dkli.dkh"
+#!
+program "prueba read_query"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "../_comun/cliente.dkh"
+
+    @sitio = "sitio"
+    @host = "agenda.localhost"
+
+    do pedir("POST", "/agenda/categoria/", '{"nombre":"Proveedores"}')
+    do pedir("POST", "/agenda/categoria/", '{"nombre":"Clientes"}')
+    // El alta relee con @read_query: la respuesta ya trae categoria_nombre.
+    do pedir("POST", "/agenda/contacto/", '{"nombre":"Contacto Uno","telefono":"555-0101","categoria":2}')
+    do pedir("POST", "/agenda/contacto/", '{"nombre":"Contacto Dos","telefono":"555-0102","categoria":1}')
+    do pedir("POST", "/agenda/contacto/", '{"nombre":"Contacto Tres"}')
+    do pedir("GET", "/agenda/contacto/", "")
+    // Un campo calculado que manda el cliente (categoria_nombre) se excluye y no estorba al guardar.
+    do pedir("PUT", "/agenda/contacto/3", '{"categoria":1,"categoria_nombre":"Otro","sys_recver":0}')
+    // Baja lógica: la fila queda, pero ni la lectura ni la lista la ven.
+    do pedir("DELETE", "/agenda/contacto/2", "")
+    do pedir("GET", "/agenda/contacto/2", "")
+    do pedir("GET", "/agenda/contacto/", "")
+    // Un contacto dado de baja no se puede modificar (el modelo lo lee antes de guardar).
+    do pedir("PUT", "/agenda/contacto/2", '{"telefono":"555-0122","sys_recver":1}')
+}

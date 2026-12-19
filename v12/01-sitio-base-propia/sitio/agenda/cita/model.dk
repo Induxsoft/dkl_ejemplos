@@ -1,0 +1,12 @@
+#include "dkli.dkh"
+#!
+module "Modelo de la entidad cita"
+{
+    // La lectura y la lista traen el nombre del contacto (consulta declarativa); lo demás,
+    // el modelo genérico. ?desde=AAAA-MM-DD filtra la lista (parámetro enlazado, nunca texto).
+    @table_name = "ag_cita"
+    @read_query = "select c.*, k.nombre contacto_nombre from ag_cita c inner join ag_contacto k on k.sys_pk=c.contacto where c.sys_pk=@_entity_id limit 1;"
+    @list_query = "select c.sys_pk, c.inicio, c.minutos, c.asunto, k.nombre contacto_nombre from ag_cita c inner join ag_contacto k on k.sys_pk=c.contacto where c.inicio >= ifnull(@desde, '1900-01-01') order by c.inicio;"
+    @create_exclude_fields = "sys_pk,sys_guid,sys_dtcreated,sys_user,contacto_nombre"
+    @update_exclude_fields = "sys_guid,sys_dtcreated,sys_user,contacto_nombre"
+}

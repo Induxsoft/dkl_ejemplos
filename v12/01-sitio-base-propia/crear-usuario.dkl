@@ -1,0 +1,33 @@
+// Crea (o reemplaza) un usuario del sitio en tuser con las dos huellas que acepta dbr.login.
+// Se usa una vez al desplegar, para el usuario de servicio con el que se registran los demás:
+//   ./dkl <ruta>/crear-usuario.dkl qn=<conexión@grupo> usuario=registro pwd=<contraseña>
+// No es parte del sitio (no se copia a web/<host>).
+#include "dkli.dkh"
+#!
+program "crear usuario del sitio"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+
+    ref args = commandline("=")
+    if trim(@@(args, "$qn")) == "" || trim(@@(args, "$usuario")) == "" || length(@@(args, "$pwd")) < 8
+    {
+        do print("Uso: crear-usuario.dkl qn=<conexión@grupo> usuario=<id> pwd=<contraseña de 8 o más>")
+        return
+    }
+    ref db = dbr.open(@@(args, "$qn"))
+    new u
+    {
+        @"userid": tolower(trim(@@(args, "$usuario")))
+        @"username": "Usuario de servicio del sitio"
+        @"pwd": toupper(md5e(@@(args, "$pwd"), "Unicode"))
+        @"pwdmd5": toupper(md5(@@(args, "$pwd")))
+        @"sys_guid": replace(uuid(), "-", "")
+        @"sys_timestamp*": dbr.sql("now()")
+    }
+    do dbr.execute(db, "delete from tuser where userid=@userid", u)
+    do dbr.insert(db, "tuser", u)
+    do dbr.close(db)
+    do print("Usuario " + @@(u, "$userid") + " listo")
+}

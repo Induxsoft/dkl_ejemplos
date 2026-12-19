@@ -1,0 +1,12 @@
+#include "dkli.dkh"
+#!
+module "Modelo yo (el usuario de la sesión)"
+{
+    @table_name = "tuser"
+    @list_query = "select u.userid, u.username nombre, ifnull(u.external,0) externo, p.email correo, p.mobile telefono from sys_session s inner join tuser u on u.sys_pk=s.iuser left join tuserpro p on p.ref_user=u.sys_pk where s.sys_guid=@_ids;"
+    ref @create = @null
+    ref @read = @null
+    ref @update = @null
+    ref @delete = @null
+    ref @blank = @null
+}

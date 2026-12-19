@@ -1,0 +1,18 @@
+# $ = Recursos estáticos
+# ! = Paquetes
+
+*: /$/{_pack}/{_level1}/{_level2}/{_resource} > ${_pack}/_static/{_level1}/{_level2}/{_resource}
+*: /$/{_pack}/{_level1}/{_resource} > ${_pack}/_static/{_level1}/{_resource}
+*: /$/{_pack}/{_resource} > ${_pack}/_static/{_resource}
+
+# --- Agregado por el ejemplo (las tres reglas de arriba son las de la plantilla v12-content-site) ---
+# Cuenta: servicios JSON del sitio
+post: /cuenta/entrar > cuenta/entrar.dkl
+post: /cuenta/salir > cuenta/salir.dkl
+post: /cuenta/registro > cuenta/registro.dkl
+post: /cuenta/recuperar > cuenta/recuperar.dkl
+post: /cuenta/restablecer > cuenta/restablecer.dkl
+# CRUD-L del paquete userext (tuserpro, usrclient) con la conexión de la sesión
+/userext/{_program}/{_entity_id?} > cuenta/userext.dkl
+# Datos del usuario con la conexión de su sesión: /portal/yo/, /portal/clientes/
+get: /portal/{_entities_type}/ > portal/entry-point.dkl

@@ -1,0 +1,40 @@
+// host: agenda.localhost
+// tablas: rh_nota
+// Propósito: la misma entidad respondiendo JSON (Accept: application/json) y HTML (Accept:
+// text/html, con vistas propias y el patrón PRG).
+#include "dkli.dkh"
+#!
+program "prueba JSON y HTML"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "../_comun/cliente.dkh"
+
+    @sitio = "sitio"
+    @host = "agenda.localhost"
+
+    do print("== JSON")
+    @accept = "application/json"
+    do pedir("POST", "/agenda/nota/", '{"titulo":"Primera nota"}')
+    do pedir("GET", "/agenda/nota/9", "")
+    do pedir("POST", "/agenda/nota/", '{"titulo":""}')
+    do pedir("PATCH", "/agenda/nota/1", '{"titulo":"Primera nota (editada)","sys_recver":0}')
+
+    do print("== HTML")
+    @accept = "text/html,application/xhtml+xml"
+    do pedir("GET", "/agenda/nota/", "")
+    do pedir("GET", "/agenda/nota/_new", "")
+    do pedir("GET", "/agenda/nota/1", "")
+    // Alta desde un formulario: éxito → redirección (302) a la lista con la nueva seleccionada.
+    do pedir("POST", "/agenda/nota/", "form:titulo=Segunda%20nota")
+    // Fracaso → la misma vista de formulario, con lo capturado y el mensaje.
+    do pedir("POST", "/agenda/nota/", "form:titulo=")
+    // Un POST a una nota existente es una modificación (los formularios no envían PUT).
+    do pedir("POST", "/agenda/nota/2", "form:titulo=Segunda%20nota%20(editada)&sys_recver=0")
+    // Sin redirección: la vista de formulario recibe la entidad guardada.
+    do pedir("POST", "/agenda/nota/?_redirect=disabled", "form:titulo=Tercera%20nota")
+    do pedir("GET", "/agenda/nota/99", "")
+    // Destino de la redirección elegido por el formulario (campo de control ---from_url).
+    do pedir("POST", "/agenda/nota/", "form:titulo=Cuarta%20nota&---from_url=/agenda/nota/?vista=recientes")
+}

@@ -1,0 +1,13 @@
+#include "ddm.dkh"
+model "ejemplo.inventario"
+{
+    // Movimientos de inventario: entradas y salidas en una sola tabla.
+    #include "induxsoft.abstracts.ddm"
+
+    entity "iv_movimiento" : "TableModel"
+    {
+        @"tipo"     char(1) required
+        @"producto" string(60) required
+        @"cantidad" int
+    }
+}

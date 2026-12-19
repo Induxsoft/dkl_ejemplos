@@ -1,0 +1,93 @@
+// host: agenda.localhost
+// tablas: ag_cita,ag_contacto
+// Propósito: sitio con base propia. Registro (CRUD-L), entrar (dbr.login), agenda por CRUD-L con
+// la conexión de la sesión (Bearer y cookie), salir (dbr.logout) y token rechazado después.
+// Lo corre ./probar.sh, que deja la conexión en _config/<host>.json y pasa pwd=<aleatoria>.
+#include "dkli.dkh"
+#!
+program "prueba sitio con base propia"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    // auth.token() del IdP viene de webauth.dkl, que en el servidor incluye _protected/auth.dk.
+    #include "webauth.dkl"
+    #include "../_comun/cliente.dkh"
+
+    @sitio = "sitio"
+    @host = "agenda.localhost"
+    // El IdP corre antes de cada petición, como lo hace _protected/auth.dk en el servidor.
+    @idp = "_protected/idp/agenda_idp.dk"
+
+    ref args = commandline("=")
+    pwd = @@(args, "$pwd")
+    new cuenta
+    {
+        @"usuario": "ana"
+        @"nombre": "Ana Ejemplo"
+        @"pwd": pwd
+    }
+    new mala
+    {
+        @"usuario": "ana"
+        @"pwd": pwd + "x"
+    }
+
+    // El IdP de cookies.dkl reemplaza @cookies en cada petición: se fija aquí cada vez.
+    sin_cookies::
+    {
+        ref @cookies = record.create()
+    }
+
+    do print("-- sin sesión, la agenda no responde")
+    do pedir("GET", "/agenda/contactos/", "")
+
+    do print("-- registro (entidad CRUD-L 'registro', solo alta)")
+    do pedir("POST", "/cuenta/registro", to.json(cuenta))
+    do pedir("POST", "/cuenta/registro", to.json(cuenta))
+    do pedir("GET", "/cuenta/registro", "")
+
+    do print("-- entrar")
+    do sin_cookies()
+    do pedir("POST", "/cuenta/entrar", to.json(mala))
+    do sin_cookies()
+    do pedir("POST", "/cuenta/entrar", to.json(cuenta))
+    token = @@(from.json(@respuesta), "$ids")
+    do print("token de 32 caracteres: " + ifstr(length(token) == 32, "sí", "no"))
+
+    do print("-- agenda con Authorization: Bearer <token>")
+    @token = token
+    do sin_cookies()
+    do pedir("POST", "/agenda/contactos/", '{"nombre":"Cliente Ejemplo","telefono":"555-0101"}')
+    do sin_cookies()
+    do pedir("POST", "/agenda/citas/", '{"contacto":1,"inicio":"2027-01-15 10:00:00","minutos":45,"asunto":"Corte y peinado"}')
+    do sin_cookies()
+    do pedir("POST", "/agenda/citas/", '{"contacto":1,"inicio":"2027-02-01 09:30:00","minutos":30,"asunto":"Revisión"}')
+    do sin_cookies()
+    do pedir("PUT", "/agenda/citas/1", '{"minutos":60,"sys_recver":0}')
+    do sin_cookies()
+    do pedir("GET", "/agenda/citas/?desde=2027-01-20", "")
+    do sin_cookies()
+    do pedir("GET", "/agenda/otra/", "")
+    do sin_cookies()
+    do pedir("GET", "/agenda/otra/?_entities_type=tuser", "")
+
+    do print("-- la misma sesión con la cookie __induxsoft_token (como un navegador)")
+    @token = ""
+    do sin_cookies()
+    @cookies<"__induxsoft_token">: token
+    do pedir("GET", "/agenda/citas/1", "")
+
+    do print("-- salir y comprobar que el token ya no sirve")
+    @token = token
+    do sin_cookies()
+    do pedir("POST", "/cuenta/salir", "")
+    do sin_cookies()
+    do pedir("GET", "/agenda/citas/", "")
+    do sin_cookies()
+    @cookies<"__induxsoft_token">: token
+    @token = ""
+    do pedir("GET", "/agenda/citas/", "")
+    do sin_cookies()
+    do pedir("POST", "/cuenta/salir", "")
+}

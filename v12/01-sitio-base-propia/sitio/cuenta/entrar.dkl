@@ -1,0 +1,40 @@
+#include "dkli.dkh"
+#!
+module "Entrar (abre una sesión con dbr.login y entrega el token)"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "cookies.dkl"
+
+    // POST /cuenta/entrar {"usuario":"…","pwd":"…"}
+    // Única llamada directa a la API dbr del sitio: el inicio de sesión (dbr.login). Crea el
+    // renglón de sys_session; su sys_guid es el token que el IdP reconoce después.
+    @http_context<"response/headers/content-type">: "application/json;charset=utf-8"
+    @http_context<"response/output">: "text"
+
+    ref cfg = from.json(file.rtext(path.concat("_config", @@(@http_context, "$request/headers/http_host") + ".json")))
+    ref datos = from.json(@@(@http_context, "$request/post_string"))
+    usuario = tolower(trim(@@(datos, "$usuario")))
+
+    do dbr.setHashUnicode(@true)
+    ref db = dbr.login(@@(cfg, "$qname"), usuario, @@(datos, "$pwd"))
+    token = dbr.getSID(db)
+    do dbr.close(db)
+
+    // Para navegadores: cookie del host. Para clientes de API: el mismo token como Bearer.
+    do cookie.set("__induxsoft_token", token)
+    new r
+    {
+        @"ids": token
+        @"usuario": usuario
+    }
+    @http_context<"response/text">: to.json(r)
+
+    exception
+    {
+        do pop_exception()
+        @http_context<"response/headers/status">: 401
+        @http_context<"response/text">: '{"message":"Usuario o contraseña incorrectos"}'
+    }
+}

@@ -1,0 +1,7 @@
+#include "dkli.dkh"
+#!
+module "Modelo de la entrada de inventario"
+{
+    @tipo_movimiento = "E"
+    include path.concat(@crud_path, "_comun/movimiento.dk")
+}

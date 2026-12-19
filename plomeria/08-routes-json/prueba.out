@@ -1,0 +1,22 @@
+== routes.json
+POST /inventario/movimientos/entrada/ -> 200
+  {"sys_pk":1,"sys_recver":0,"tipo":"E","producto":"Tornillo","cantidad":100}
+POST /inventario/movimientos/salida/ -> 200
+  {"sys_pk":2,"sys_recver":0,"tipo":"S","producto":"Tornillo","cantidad":30}
+GET /inventario/movimientos/entrada/ -> 200
+  [{"sys_pk":1,"tipo":"E","producto":"Tornillo","cantidad":100}]
+GET /inventario/movimientos/salida/2 -> 200
+  {"sys_pk":2,"sys_recver":0,"tipo":"S","producto":"Tornillo","cantidad":30}
+GET /inventario/movimientos/salida/1 -> 404
+  {"message":"{404} Elemento no encontrado: {\"modulo\":\"movimientos\",\"proceso\":\"salida\",\"_entity_id\":\"1\",\"_entities_type\":\"salida\",\"_operation\":\"read\",\"_tipo\":\"S\"}[Ln= 119]"}
+GET /inventario/movimientos/ajuste/ -> 404
+  {"message":"Entidad no definida"}
+GET /inventario/movimientos/ajuste/?_entities_type=tuser -> 404
+  {"message":"Entidad no definida"}
+PUT /inventario/movimientos/entrada/1 -> 404
+  {"message":"{404} Operaci\u00F3n no admitida[Ln= 197]"}
+== en código (crudl.routes.pattern / crudl.routes.entity)
+POST /almacen/movimientos/salida/ -> 200
+  {"sys_pk":3,"sys_recver":0,"tipo":"S","producto":"Tuerca","cantidad":5}
+GET /almacen/movimientos/salida/ -> 200
+  [{"sys_pk":2,"tipo":"S","producto":"Tornillo","cantidad":30},{"sys_pk":3,"tipo":"S","producto":"Tuerca","cantidad":5}]

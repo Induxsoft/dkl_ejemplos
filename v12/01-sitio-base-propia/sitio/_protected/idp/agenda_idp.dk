@@ -1,0 +1,60 @@
+#include "dkli.dkh"
+#!
+module "Proveedor de identidades del sitio (usuarios propios en tuser y sys_session)"
+{
+    // Basado en _templates/sites/blank/_protected/idp/dbidp.dk. Diferencia: la conexión no va
+    // fija en el código; se toma de _config/<host>.json ({"qname":"conexion@grupo", ...}).
+    // Si el token (cookie __induxsoft_token, ?ids=, Bearer…) es de una sesión viva, deja en
+    // session/idp/database la conexión DE ESA SESIÓN: CRUD-L la usa tal cual.
+    #include "cookies.dkl"
+    #include "dbr.dkh"
+
+    dbqname = ""
+    cfg_file = path.concat("_config", @@(@http_context, "$request/headers/http_host") + ".json")
+    if file.exists(cfg_file) { dbqname = trim(@@(from.json(file.rtext(cfg_file)), "$qname")) }
+
+    token = auth.token()
+
+    if token != "" && dbqname != ""
+    {
+        // Falla (excepción) si la sesión no existe o ya se cerró con dbr.logout.
+        ref db = dbr.reconnect(dbqname, token)
+        new params
+        {
+            @"ids": token
+        }
+        ref uinfo = dbr.rec(db, "select u.userid, u.username from tuser u inner join sys_session s on u.sys_pk=s.iuser where s.sys_guid=@ids;", params)
+
+        new res
+        {
+            @"ids": token
+            @"uid": field.str(uinfo, "userid")
+            @"name": field.str(uinfo, "username")
+            @"multifactor": @false
+            @"verified_email": @false
+            @"verified_mobile": @false
+        }
+        res<"memberships*">: record.create()
+        res<"memberships/workspaces*">: list.create()
+        res<"memberships/roles*">: list.create()
+        res<"memberships/teams*">: list.create()
+        do list.addstr(@@(res, "&memberships/workspaces"), dbqname)
+
+        new idp
+        {
+            @"name": "agenda_idp"
+            @"qname": dbqname
+            @"database*": db
+        }
+        @http_context<"session/user*">: res
+        @http_context<"session/idp*">: idp
+
+        do cookie.set("__induxsoft_token", token)
+
+        exception
+        {
+            // Token vencido, cerrado o inválido: sin sesión (las páginas responden 401).
+            do cookie.set("__induxsoft_token", "")
+        }
+    }
+}

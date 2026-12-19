@@ -1,0 +1,6 @@
+# Sesión: entrar y salir son servicios JSON propios; el registro es la entidad CRUD-L "registro" (solo alta).
+post: /cuenta/entrar > cuenta/entrar.dkl
+post: /cuenta/salir > cuenta/salir.dkl
+post: /cuenta/registro > cuenta/entry-point.dkl
+# Agenda: /agenda/contactos/<id?> y /agenda/citas/<id?> (routes.json traduce el recurso a la entidad)
+/agenda/{recurso}/{_entity_id?} > agenda/entry-point.dkl

@@ -1,0 +1,40 @@
+#include "dkli.dkh"
+#!
+module "Modelo de la nota"
+{
+    @table_name = "rh_nota"
+    @create_exclude_fields = "sys_pk,sys_guid,sys_dtcreated,sys_user,sys_deleted"
+    @update_exclude_fields = "sys_guid,sys_dtcreated,sys_user,sys_deleted"
+    @url_redir = ""
+
+    validar::&data
+    {
+        if trim(@@(data, "$titulo")) == "" { do rise_error(422, "Falta el título") }
+    }
+
+    // Tras un alta, la redirección predeterminada del marco sube un nivel de más
+    // (/agenda/?_select=N en lugar de /agenda/nota/?_select=N). Se fija con @url_redir, una
+    // plantilla que el marco evalúa con ftext() tras activar el contexto con @context.begin: ahí
+    // no existe @crud_context; los datos se leen con @("output/…"). Solo si el formulario no
+    // indicó su propio destino con ---from_url (que tiene menos prioridad que @url_redir).
+    crear_nota::&db, &params, &data
+    {
+        do validar(data)
+        ref r = entity.create(db, params, data)
+        if @@(params, "$---from_url") == ""
+        {
+            @url_redir = "/agenda/nota/?_select=#<@('$output/sys_pk')>"
+        }
+        return r
+    }
+
+    modificar_nota::&db, &params, &data
+    {
+        if field.exist(data, "titulo") { do validar(data) }
+        ref r = entity.update(db, params, data)
+        return r
+    }
+
+    point @create to crear_nota
+    point @update to modificar_nota
+}

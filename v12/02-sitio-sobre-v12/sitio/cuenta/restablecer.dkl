@@ -1,0 +1,56 @@
+#include "dkli.dkh"
+#!
+module "Restablecer contraseña con el token del enlace"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "puente.dk"
+
+    // POST /cuenta/restablecer {"token":"…","pwd":"…"}
+    // 1) cuenta/privado/restablece valida el token (sin usar y de menos de 30 minutos) y lo
+    //    gasta; 2) el modelo tuserpro de userext cambia la contraseña (privilegio XU12).
+    ref datos = from.json(@@(@http_context, "$request/post_string"))
+    if length(@@(datos, "$pwd")) < 8 { do rise_error(400, "La contraseña debe tener al menos 8 caracteres") }
+    new pide
+    {
+        @"token": trim(@@(datos, "$token"))
+    }
+    ref cfg = puente.config()
+    ref db = puente.sesion_servicio(cfg)
+    ref v = puente.crudl(path.concat(@@(@http_context, "$request/headers/document_root"), "cuenta/privado/entry-point.dk"), "restablece", "", "POST", pide)
+    if @@(v, "#estado") != 200
+    {
+        do puente.cerrar(db)
+        do puente.error(@@(v, "#estado"), @@(v, "$datos/message"))
+        return
+    }
+    new cambio
+    {
+        @"sys_pk": @@(v, "#datos/up_pk")
+        @"sys_recver": @@(v, "#datos/up_recver")
+        @"u_sys_pk": @@(v, "#datos/usuario")
+        @"u_sys_recver": @@(v, "#datos/u_recver")
+        @"pwd": @@(datos, "$pwd")
+    }
+    ref r = puente.crudl("userext/entry-point.dkl", "tuserpro", str(@@(v, "#datos/up_pk")), "PUT", cambio)
+    do puente.cerrar(db)
+    if @@(r, "#estado") != 200
+    {
+        do puente.error(@@(r, "#estado"), @@(r, "$datos/message"))
+        return
+    }
+    new ok
+    {
+        @"ok": @true
+    }
+    do puente.responder(200, ok)
+
+    exception
+    {
+        msg = last_error()
+        do pop_exception()
+        if isset("db") { do puente.cerrar(db) }
+        do puente.error(400, msg)
+    }
+}

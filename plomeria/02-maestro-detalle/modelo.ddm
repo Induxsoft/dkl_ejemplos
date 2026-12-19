@@ -1,0 +1,20 @@
+#include "ddm.dkh"
+model "ejemplo.pedidos"
+{
+    // Maestro (pedido) y detalle (partidas). La partida apunta a su pedido con una llave foránea.
+    #include "induxsoft.abstracts.ddm"
+
+    entity "pd_pedido" : "TableModel"
+    {
+        @"folio"   string(20) required
+        @"cliente" string(120)
+    }
+
+    entity "pd_partida" : "TableModel"
+    {
+        @"pedido"   int ref:"pd_pedido" ["sys_pk"] required
+        @"producto" string(60) required
+        @"cantidad" int
+        @"precio"   decimal(18,2)
+    }
+}

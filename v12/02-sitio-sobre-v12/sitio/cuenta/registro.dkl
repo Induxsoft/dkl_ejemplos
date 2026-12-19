@@ -1,0 +1,51 @@
+#include "dkli.dkh"
+#!
+module "Registro de un usuario externo (userext) por su modelo"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "puente.dk"
+
+    // POST /cuenta/registro {"nombre":"…","correo":"…","telefono":"…","pwd":"…"}
+    // El alta la hace el modelo tuserpro de userext (crea tuser external=1 + tuserpro, cifra la
+    // contraseña y verifica el privilegio XU11), con la sesión del usuario de servicio.
+    ref datos = from.json(@@(@http_context, "$request/post_string"))
+    if trim(@@(datos, "$nombre")) == "" || trim(@@(datos, "$correo")) == "" || trim(@@(datos, "$telefono")) == "" { do rise_error(400, "Faltan nombre, correo o teléfono") }
+    if length(@@(datos, "$pwd")) < 8 { do rise_error(400, "La contraseña debe tener al menos 8 caracteres") }
+
+    new alta
+    {
+        @"username": trim(@@(datos, "$nombre"))
+        @"email": tolower(trim(@@(datos, "$correo")))
+        @"mobile": trim(@@(datos, "$telefono"))
+        @"pwd": @@(datos, "$pwd")
+    }
+
+    ref cfg = puente.config()
+    ref db = puente.sesion_servicio(cfg)
+    ref r = puente.crudl("userext/entry-point.dkl", "tuserpro", "_new", "POST", alta)
+    do puente.cerrar(db)
+
+    // Al cliente solo se le devuelve lo suyo (el modelo devuelve también la lista de grupos).
+    if @@(r, "#estado") != 200
+    {
+        // Correo o teléfono repetidos, privilegio faltante...: el mensaje del modelo.
+        do puente.error(@@(r, "#estado"), @@(r, "$datos/message"))
+        return
+    }
+    new ok
+    {
+        @"nombre": @@(r, "$datos/username")
+        @"correo": @@(r, "$datos/email")
+    }
+    do puente.responder(200, ok)
+
+    exception
+    {
+        msg = last_error()
+        do pop_exception()
+        if isset("db") { do puente.cerrar(db) }
+        do puente.error(400, msg)
+    }
+}

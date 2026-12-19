@@ -1,0 +1,37 @@
+#include "dkli.dkh"
+#!
+module "Punto de entrada CRUD-L de la cuenta (registro de usuarios)"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "crudl/crudl.dk"
+
+    @path_root = @@(@http_context, "$request/headers/document_root")
+    @base_path = "cuenta"
+
+    // El registro no tiene sesión todavía: es el único lugar del sitio que entra con la
+    // "conexión constante" de CRUD-L, la de un usuario de servicio de la base del sitio.
+    // Sus datos son configuración (_config/<host>.json), nunca van en el código:
+    //   {"qname":"conexion@grupo","registro_user":"…","registro_pwd":"…"}
+    ref cfg = from.json(file.rtext(path.concat("_config", @@(@http_context, "$request/headers/http_host") + ".json")))
+    @crudl.qname = @@(cfg, "$qname")
+    @crudl.user = @@(cfg, "$registro_user")
+    @crudl.pwd = @@(cfg, "$registro_pwd")
+
+    // La única entidad es "registro", la fija el sitio (no la URL): CRUD-L fija @auto_crud=@true
+    // y con otra entidad haría altas directas en cualquier tabla con el usuario de servicio.
+    @http_context<"request/get/_entities_type">: "registro"
+
+    do crudl.load_config()
+    @dbmvc_path = "crudl/"
+    @db_engine = "MY_SQL"
+    @list_view = "list.dk"
+    @form_view = "form.dk"
+    @error_view = "error.dk"
+    @entity_id_blank = "_new"
+    @dkl_view_ext = ".dk"
+    @websencia_ext = ".jsnwm"
+
+    #include "crudl/controller.dkl"
+}

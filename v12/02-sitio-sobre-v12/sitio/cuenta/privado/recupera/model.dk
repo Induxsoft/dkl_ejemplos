@@ -1,0 +1,58 @@
+#include "dkli.dkh"
+#!
+module "Modelo recupera (crea un enlace de un solo uso y lo envía por correo)"
+{
+    @table_name = "pt_recupera"
+
+    // Envío del correo. En el laboratorio (y en la prueba) "buzon" en _config/<host>.json es una
+    // carpeta: el mensaje se deja ahí como <correo>.txt. En producción, sustitúyalo por el envío
+    // SMTP del servidor (smtp.send de Devkron.WebClient) y quite "buzon".
+    function recupera_enviar(correo, asunto, texto)
+    {
+        ref cfg = from.json(file.rtext(path.concat("_config", @@(@http_context, "$request/headers/http_host") + ".json")))
+        buzon = @@(cfg, "$buzon")
+        if buzon == "" { do rise_error(501, "Falta configurar el envío de correo") }
+        do dir.ensure(buzon)
+        do file.wtext(path.concat(buzon, correo + ".txt"), asunto + "\n" + texto)
+    }
+
+    function recupera_create(&db, &params, &data)
+    {
+        ref u = dbr.rec(db, "select u.sys_pk, p.email from tuser u inner join tuserpro p on p.ref_user=u.sys_pk where p.email=@correo and ifnull(u.sys_deleted,0)=0 and ifnull(u.locked,0)=0 limit 1;", data)
+        new r
+        {
+            @"enviado": @false
+        }
+        if isnull(u) { return r }
+
+        // El token solo viaja en el enlace; en la tabla queda su huella.
+        token = tolower(replace(uuid(), "-", "") + replace(uuid(), "-", ""))
+        new fila
+        {
+            @"usuario": @@(u, "#sys_pk")
+            @"token": tolower(md5(token))
+        }
+        ref guardado = entity.create(db, params, fila)
+
+        enlace = "https://" + @@(@http_context, "$request/headers/http_host") + "/restablecer?token=" + token
+        do recupera_enviar(@@(u, "$email"), "Cambio de contraseña", "Para cambiar su contraseña abra este enlace (vence en 30 minutos y sirve una sola vez):\n" + enlace)
+        r<"enviado">: @true
+        return r
+    }
+
+    function recupera_read(&db, &params)
+    {
+        new r
+        {
+            @"enviado": @true
+        }
+        return r
+    }
+
+    point @create to recupera_create
+    point @read to recupera_read
+    ref @update = @null
+    ref @delete = @null
+    ref @list = @null
+    ref @blank = @null
+}

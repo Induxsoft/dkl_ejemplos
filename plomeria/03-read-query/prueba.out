@@ -1,0 +1,22 @@
+POST /agenda/categoria/ -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"nombre":"Proveedores"}
+POST /agenda/categoria/ -> 200
+  {"sys_pk":2,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"nombre":"Clientes"}
+POST /agenda/contacto/ -> 200
+  {"sys_pk":1,"sys_recver":0,"nombre":"Contacto Uno","telefono":"555-0101","categoria":2,"categoria_nombre":"Clientes"}
+POST /agenda/contacto/ -> 200
+  {"sys_pk":2,"sys_recver":0,"nombre":"Contacto Dos","telefono":"555-0102","categoria":1,"categoria_nombre":"Proveedores"}
+POST /agenda/contacto/ -> 200
+  {"sys_pk":3,"sys_recver":0,"nombre":"Contacto Tres","telefono":null,"categoria":null,"categoria_nombre":null}
+GET /agenda/contacto/ -> 200
+  [{"sys_pk":2,"nombre":"Contacto Dos","telefono":"555-0102","categoria_nombre":"Proveedores"},{"sys_pk":3,"nombre":"Contacto Tres","telefono":null,"categoria_nombre":null},{"sys_pk":1,"nombre":"Contacto Uno","telefono":"555-0101","categoria_nombre":"Clientes"}]
+PUT /agenda/contacto/3 -> 200
+  {"sys_pk":3,"sys_recver":1,"nombre":"Contacto Tres","telefono":null,"categoria":1,"categoria_nombre":"Proveedores"}
+DELETE /agenda/contacto/2 -> 204
+  null
+GET /agenda/contacto/2 -> 404
+  {"message":"{404} Elemento no encontrado: {\"_entities_type\":\"contacto\",\"_entity_id\":\"2\",\"_operation\":\"read\"}[Ln= 119]"}
+GET /agenda/contacto/ -> 200
+  [{"sys_pk":3,"nombre":"Contacto Tres","telefono":null,"categoria_nombre":"Proveedores"},{"sys_pk":1,"nombre":"Contacto Uno","telefono":"555-0101","categoria_nombre":"Clientes"}]
+PUT /agenda/contacto/2 -> 404
+  {"message":"{404} Elemento no encontrado: {\"_entities_type\":\"contacto\",\"_entity_id\":\"2\",\"_operation\":\"update\"}[Ln= 119]"}

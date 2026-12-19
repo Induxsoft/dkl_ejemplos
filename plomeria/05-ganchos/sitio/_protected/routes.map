@@ -1,0 +1,2 @@
+# /caja/<entidad>/<id opcional>  ->  punto de entrada CRUD-L
+/caja/{_entities_type}/{_entity_id?} > caja/entry-point.dkl

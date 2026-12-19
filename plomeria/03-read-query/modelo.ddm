@@ -1,0 +1,18 @@
+#include "ddm.dkh"
+model "ejemplo.agenda.categorias"
+{
+    // Contactos clasificados por categoría (un catálogo).
+    #include "induxsoft.abstracts.ddm"
+
+    entity "rq_categoria" : "TableModel"
+    {
+        @"nombre" string(60) required
+    }
+
+    entity "rq_contacto" : "TableModel"
+    {
+        @"nombre"    string(120) required
+        @"telefono"  string(30)
+        @"categoria" int ref:"rq_categoria" ["sys_pk"]
+    }
+}

@@ -1,0 +1,12 @@
+#include "dkli.dkh"
+#!
+module "Modelo de la bitácora (solo lectura)"
+{
+    @table_name = "ga_bitacora"
+    @list_query = "select gasto, accion, importe from ga_bitacora order by sys_pk"
+
+    // La bitácora la escriben los ganchos del gasto; por HTTP solo se consulta.
+    ref @create = @null
+    ref @update = @null
+    ref @delete = @null
+}

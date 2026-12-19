@@ -1,0 +1,49 @@
+#include "dkli.dkh"
+#!
+module "Datos del usuario con la conexión de su sesión (CRUD-L, solo lectura)"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "crudl/crudl.dk"
+
+    // Sin sesión no hay datos: CRUD-L, sin conexión de sesión, caería en silencio en la
+    // conexión constante; aquí no se define ninguna y se corta antes.
+    if isnull(@@(@http_context, "&session/idp/database"))
+    {
+        @http_context<"response/headers/status">: 401
+        @http_context<"response/headers/content-type">: "application/json;charset=utf-8"
+        @http_context<"response/output">: "text"
+        @http_context<"response/text">: '{"message":"Debe iniciar sesión"}'
+        return
+    }
+    // Solo estas entidades: CRUD-L fija @auto_crud=@true y /portal/<tabla>/ listaría cualquier
+    // tabla de V12 con la sesión del usuario.
+    entidad = @@(@http_context, "$request/get/_entities_type")
+    if entidad != "yo" && entidad != "clientes"
+    {
+        @http_context<"response/headers/status">: 404
+        @http_context<"response/headers/content-type">: "application/json;charset=utf-8"
+        @http_context<"response/output">: "text"
+        @http_context<"response/text">: '{"message":"No encontrado"}'
+        return
+    }
+    // Parámetros que las consultas toman de la sesión y del host, nunca del cliente: se
+    // sobrescriben aunque vengan en la URL.
+    @http_context<"request/get/_ids">: @@(@http_context, "$session/user/ids")
+    @http_context<"request/get/_host">: @@(@http_context, "$request/headers/http_host")
+
+    @path_root = @@(@http_context, "$request/headers/document_root")
+    @base_path = "portal"
+    do crudl.load_config()
+    @dbmvc_path = "crudl/"
+    @db_engine = "MY_SQL"
+    @list_view = "list.dk"
+    @form_view = "form.dk"
+    @error_view = "error.dk"
+    @entity_id_blank = "_new"
+    @dkl_view_ext = ".dk"
+    @websencia_ext = ".jsnwm"
+
+    #include "crudl/controller.dkl"
+}

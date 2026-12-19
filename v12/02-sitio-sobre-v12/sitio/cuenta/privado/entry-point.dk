@@ -1,0 +1,27 @@
+#include "dkli.dkh"
+#!
+module "CRUD-L privado de la cuenta (solo lo ejecuta puente.crudl)"
+{
+    // Es .dk: el servidor no lo entrega como recurso y no tiene regla en routes.map. Lo
+    // incluyen recuperar.dkl y restablecer.dkl con la sesión de servicio ya abierta.
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "crudl/crudl.dk"
+
+    if isnull(@@(@http_context, "&session/idp/database")) { do rise_error(401, "Debe iniciar sesión") }
+
+    @path_root = @@(@http_context, "$request/headers/document_root")
+    @base_path = "cuenta/privado"
+    do crudl.load_config()
+    @dbmvc_path = "crudl/"
+    @db_engine = "MY_SQL"
+    @list_view = "list.dk"
+    @form_view = "form.dk"
+    @error_view = "error.dk"
+    @entity_id_blank = "_new"
+    @dkl_view_ext = ".dk"
+    @websencia_ext = ".jsnwm"
+
+    #include "crudl/controller.dkl"
+}

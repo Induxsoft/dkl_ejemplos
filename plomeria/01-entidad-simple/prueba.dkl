@@ -23,4 +23,6 @@ program "prueba entidad simple"
     do pedir("GET", "/agenda/contacto/", "")
     do pedir("DELETE", "/agenda/contacto/2", "")
     do pedir("GET", "/agenda/contacto/2", "")
+    // Una tabla sin model.dk no es una entidad: el punto de entrada la rechaza.
+    do pedir("GET", "/agenda/tuser/", "")
 }

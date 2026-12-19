@@ -1,0 +1,14 @@
+POST /tienda/producto/ -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"clave":"TOR-01","nombre":"Tornillo","precio":1.50,"costo":null}
+POST /tienda/producto/ -> 200
+  {"sys_pk":2,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"clave":"TUE-01","nombre":"Tuerca","precio":1.00,"costo":null}
+PUT /tienda/producto/1 -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":1,"sys_deleted":null,"sys_lock":null,"clave":"TOR-01","nombre":"Tornillo","precio":1.75,"costo":null}
+PUT /tienda/producto/1 -> 500
+  {"message":"{500} {1} Error en 'dbr.save. (Save Error. No fue posible actualizar la entidadException has been thrown by the target of an invocation.) [entity.dk][Ln= 179][Ln= 199]"}
+PUT /tienda/producto/1 -> 500
+  {"message":"{500} {1} Error en 'dbr.save. (Save Error. No fue posible actualizar la entidadException has been thrown by the target of an invocation.) [entity.dk][Ln= 179][Ln= 199]"}
+PUT /tienda/producto/2 -> 500
+  {"message":"{500} {1} Error en 'dbr.save. (Save Error. Unknown column 'color' in 'field list'Exception has been thrown by the target of an invocation.) [entity.dk][Ln= 179][Ln= 199]"}
+GET /tienda/producto/ -> 200
+  [{"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":1,"sys_deleted":null,"sys_lock":null,"clave":"TOR-01","nombre":"Tornillo","precio":1.75,"costo":null},{"sys_pk":2,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"clave":"TUE-01","nombre":"Tuerca","precio":1.00,"costo":null}]

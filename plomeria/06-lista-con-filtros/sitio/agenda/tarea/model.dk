@@ -1,0 +1,61 @@
+#include "dkli.dkh"
+#!
+module "Modelo de la tarea con lista filtrada"
+{
+    @table_name = "lf_tarea"
+    @create_exclude_fields = "sys_pk,sys_guid,sys_dtcreated,sys_user,sys_deleted"
+    @update_exclude_fields = "sys_guid,sys_dtcreated,sys_user,sys_deleted"
+
+    // Consulta con puntos de extensión textuales (#<...>) que llena componer_filtros.
+    // Los valores del cliente NUNCA van en esos huecos: van como parámetros enlazados (@estado,
+    // @texto), que el marco toma de la URL. En los huecos solo va texto fijo de este archivo.
+    @lista_base = "
+        select sys_pk, titulo, estado, prioridad
+        from lf_tarea
+        where ifnull(sys_deleted, 0) = 0 #<@condiciones>
+        order by #<@orden>
+        limit #<@max_filas>"
+
+    // Lista blanca del orden: lo que el cliente puede pedir → texto SQL fijo.
+    ref @ordenes = from.json('{"titulo":"titulo, sys_pk","-titulo":"titulo desc, sys_pk","prioridad":"prioridad, sys_pk","-prioridad":"prioridad desc, sys_pk"}')
+
+    componer_filtros::&params
+    {
+        @condiciones = ""
+        if trim(@@(params, "$estado")) != ""
+        {
+            @condiciones = @condiciones + " and estado = @estado"
+        }
+        if trim(@@(params, "$texto")) != ""
+        {
+            @condiciones = @condiciones + " and titulo like concat('%', @texto, '%')"
+        }
+        if trim(@@(params, "$prioridad_min")) != ""
+        {
+            // Un número se puede enlazar igual; aquí se convierte para compararlo como número.
+            params<"prioridad_min"> : parse.num(@@(params, "$prioridad_min"))
+            @condiciones = @condiciones + " and prioridad >= @prioridad_min"
+        }
+
+        orden = @@(params, "$orden")
+        if orden == "" { orden = "titulo" }
+        if not(field.exist(@ordenes, orden)) { do rise_error(400, "Orden no admitido: use titulo, -titulo, prioridad o -prioridad") }
+        @orden = @@(@ordenes, "$" + orden)
+
+        // El límite es un número que se calcula aquí (y se acota), no texto del cliente.
+        @max_filas = 50
+        if trim(@@(params, "$max")) != "" { @max_filas = parse.num(@@(params, "$max")) }
+        if @max_filas < 1 || @max_filas > 50 { @max_filas = 50 }
+
+        // ftext evalúa los #<...>; lo que queda con @ son parámetros enlazados.
+        @list_query = ftext(@lista_base)
+    }
+
+    listar_tareas::&db, &params
+    {
+        do componer_filtros(params)
+        ref r = entity.list(db, params)
+        return r
+    }
+    point @list to listar_tareas
+}

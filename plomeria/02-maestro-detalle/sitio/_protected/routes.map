@@ -1,0 +1,2 @@
+# /tienda/<entidad>/<id opcional>  ->  punto de entrada CRUD-L
+/tienda/{_entities_type}/{_entity_id?} > tienda/entry-point.dkl

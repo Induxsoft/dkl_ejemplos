@@ -1,0 +1,41 @@
+#include "dkli.dkh"
+#!
+module "Recuperar contraseña (envía un enlace de un solo uso)"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "puente.dk"
+
+    // POST /cuenta/recuperar {"correo":"…"}. La respuesta es la misma exista o no el correo
+    // (no revela quién está registrado). El enlace lo arma y lo envía el modelo
+    // cuenta/privado/recupera con la sesión de servicio.
+    ref datos = from.json(@@(@http_context, "$request/post_string"))
+    new pide
+    {
+        @"correo": tolower(trim(@@(datos, "$correo")))
+    }
+    ref cfg = puente.config()
+    ref db = puente.sesion_servicio(cfg)
+    ref r = puente.crudl(path.concat(@@(@http_context, "$request/headers/document_root"), "cuenta/privado/entry-point.dk"), "recupera", "", "POST", pide)
+    do puente.cerrar(db)
+    if @@(r, "#estado") != 200
+    {
+        do puente.error(@@(r, "#estado"), @@(r, "$datos/message"))
+        return
+    }
+    new ok
+    {
+        @"ok": @true
+        @"mensaje": "Si el correo está registrado, recibirá un enlace para cambiar su contraseña."
+    }
+    do puente.responder(200, ok)
+
+    exception
+    {
+        msg = last_error()
+        do pop_exception()
+        if isset("db") { do puente.cerrar(db) }
+        do puente.error(400, msg)
+    }
+}

@@ -1,0 +1,20 @@
+POST /agenda/tarea/ -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"titulo":"Llamar a Contacto Uno","estado":"pendiente","prioridad":2}
+POST /agenda/tarea/ -> 200
+  {"sys_pk":2,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"titulo":"Enviar cotizaci\u00F3n","estado":"pendiente","prioridad":5}
+POST /agenda/tarea/ -> 200
+  {"sys_pk":3,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"titulo":"Llamar a Contacto Dos","estado":"hecha","prioridad":1}
+POST /agenda/tarea/ -> 200
+  {"sys_pk":4,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"titulo":"Revisar inventario","estado":"pendiente","prioridad":3}
+GET /agenda/tarea/ -> 200
+  [{"sys_pk":2,"titulo":"Enviar cotizaci\u00F3n","estado":"pendiente","prioridad":5},{"sys_pk":3,"titulo":"Llamar a Contacto Dos","estado":"hecha","prioridad":1},{"sys_pk":1,"titulo":"Llamar a Contacto Uno","estado":"pendiente","prioridad":2},{"sys_pk":4,"titulo":"Revisar inventario","estado":"pendiente","prioridad":3}]
+GET /agenda/tarea/?estado=pendiente&orden=-prioridad -> 200
+  [{"sys_pk":2,"titulo":"Enviar cotizaci\u00F3n","estado":"pendiente","prioridad":5},{"sys_pk":4,"titulo":"Revisar inventario","estado":"pendiente","prioridad":3},{"sys_pk":1,"titulo":"Llamar a Contacto Uno","estado":"pendiente","prioridad":2}]
+GET /agenda/tarea/?texto=Llamar&orden=prioridad -> 200
+  [{"sys_pk":3,"titulo":"Llamar a Contacto Dos","estado":"hecha","prioridad":1},{"sys_pk":1,"titulo":"Llamar a Contacto Uno","estado":"pendiente","prioridad":2}]
+GET /agenda/tarea/?prioridad_min=3&max=1&orden=-prioridad -> 200
+  [{"sys_pk":2,"titulo":"Enviar cotizaci\u00F3n","estado":"pendiente","prioridad":5}]
+GET /agenda/tarea/?texto=x'or'1'='1 -> 200
+  []
+GET /agenda/tarea/?orden=sys_pk;drop -> 400
+  {"message":"{400} Orden no admitido: use titulo, -titulo, prioridad o -prioridad[Ln= 33]"}

@@ -1,0 +1,25 @@
+#include "dkli.dkh"
+#!
+module "Salir (cierra la sesión del token)"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "cookies.dkl"
+    #include "puente.dk"
+
+    // La conexión de la sesión la dejó el IdP (db_idp_v12.dk); sin ella no hay nada que cerrar.
+    ref db = @@(@http_context, "&session/idp/database")
+    if isnull(db)
+    {
+        do puente.error(401, "Debe iniciar sesión")
+        return
+    }
+    do dbr.logout(db)
+    do cookie.set("__induxsoft_token", "")
+    new r
+    {
+        @"ok": @true
+    }
+    do puente.responder(200, r)
+}

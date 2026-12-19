@@ -1,0 +1,104 @@
+#!
+module "Sesión de servicio y puente a CRUD-L dentro de la misma petición"
+{
+    // Lo usan los servicios que no tienen sesión de usuario (registro, recuperar, restablecer,
+    // y entrar para traducir correo -> userid). Trabajan con la sesión V12 de un usuario de
+    // servicio ("registro web"), cuyo grupo solo tiene los privilegios que hacen falta (XU11 y
+    // XU12 de userext). Nada se escribe con INSERT/UPDATE a tablas de V12: se ejecuta el
+    // CRUD-L del paquete (userext) o del sitio (cuenta/privado) con esa sesión.
+
+    puente.config::
+    {
+        ref cfg = from.json(file.rtext(path.concat("_config", @@(@http_context, "$request/headers/http_host") + ".json")))
+        return cfg
+    }
+
+    // Inicio de sesión del usuario de servicio (dbr.login; sus datos son configuración).
+    // Deja la sesión en session/idp como lo haría el IdP con un usuario normal.
+    puente.sesion_servicio::&cfg
+    {
+        do dbr.setHashUnicode(@true)
+        ref db = dbr.login(@@(cfg, "$qname"), @@(cfg, "$registro_user"), @@(cfg, "$registro_pwd"))
+        new u
+        {
+            @"ids": dbr.getSID(db)
+            @"uid": @@(cfg, "$registro_user")
+            @"name": "registro web"
+        }
+        new idp
+        {
+            @"name": "db_idp_v12"
+            @"qname": @@(cfg, "$qname")
+            @"database*": db
+        }
+        @http_context<"session/user*">: u
+        @http_context<"session/idp*">: idp
+        return db
+    }
+
+    // Cierra la sesión de servicio (el token deja de servir) y la quita del contexto.
+    puente.cerrar::&db
+    {
+        do dbr.logout(db)
+        do dbr.close(db)
+        @http_context<"session*">: record.create()
+        exception { do pop_exception() }
+    }
+
+    puente._incluir::programa
+    {
+        include programa
+        return 1
+    }
+
+    // Ejecuta una operación CRUD-L (programa = punto de entrada) y devuelve
+    // {"estado": código HTTP, "datos": respuesta JSON}. Deja la respuesta HTTP vacía para que
+    // el servicio que llama escriba la suya.
+    puente.crudl::programa, entidad, id, metodo, &cuerpo
+    {
+        ref get = record.create()
+        get<"_program">: entidad
+        get<"_entities_type">: entidad
+        if id != "" { get<"_entity_id">: id }
+        @http_context<"request/get*">: get
+        // Sin request/post: CRUD-L toma la carga de request/post (aunque esté vacío) antes que
+        // de post_string.
+        @http_context<"request/post*">: @null
+        @http_context<"request/post_string">: to.json(cuerpo)
+        @http_context<"request/headers/request_method">: metodo
+        @http_context<"request/headers/HTTP_ACCEPT">: "application/json"
+        @http_context<"response/headers/status">: 0
+        @http_context<"response/text">: ""
+
+        r = puente._incluir(programa)
+
+        new res
+        {
+            @"estado": @@(@http_context, "#response/headers/status")
+        }
+        if @@(res, "#estado") == 0 { res<"estado">: 200 }
+        texto = @@(@http_context, "$response/text")
+        if texto != "" { res<"datos*">: from.json(texto) }
+        @http_context<"response/headers/status">: 0
+        @http_context<"response/text">: ""
+        return res
+    }
+
+    // Respuesta JSON del servicio.
+    puente.responder::estado, &obj
+    {
+        @http_context<"response/headers/content-type">: "application/json;charset=utf-8"
+        @http_context<"response/output">: "text"
+        if estado != 200 { @http_context<"response/headers/status">: estado }
+        @http_context<"response/text">: to.json(obj)
+    }
+
+    puente.error::estado, mensaje
+    {
+        new e
+        {
+            @"message": mensaje
+        }
+        do puente.responder(estado, e)
+    }
+}

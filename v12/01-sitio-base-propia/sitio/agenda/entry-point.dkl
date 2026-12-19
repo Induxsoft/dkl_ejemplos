@@ -1,0 +1,43 @@
+#include "dkli.dkh"
+#!
+module "Punto de entrada CRUD-L de la agenda (solo con sesión)"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "crudl/crudl.dk"
+
+    // Sin sesión no hay agenda. CRUD-L, si no encuentra conexión de sesión, caería en la
+    // "conexión constante" (@crudl.qname/user/pwd) en silencio: aquí no se define ninguna y
+    // se corta antes con 401.
+    if isnull(@@(@http_context, "&session/idp/database"))
+    {
+        @http_context<"response/headers/status">: 401
+        @http_context<"response/headers/content-type">: "application/json;charset=utf-8"
+        @http_context<"response/output">: "text"
+        @http_context<"response/text">: '{"message":"Debe iniciar sesión"}'
+        return
+    }
+
+    @path_root = @@(@http_context, "$request/headers/document_root")
+    @base_path = "agenda"
+
+    // La entidad la decide routes.json, nunca el cliente: sin esto, ?_entities_type=tuser
+    // abriría el CRUD automático de cualquier tabla (CRUD-L fija @auto_crud=@true).
+    do field.remove(@@(@http_context, "&request/get"), "_entities_type")
+
+    do crudl.load_config()
+    // routes.json: /agenda/contactos -> entidad contacto, /agenda/citas -> entidad cita
+    do crudl.loadRoutesJSON()
+
+    @dbmvc_path = "crudl/"
+    @db_engine = "MY_SQL"
+    @list_view = "list.dk"
+    @form_view = "form.dk"
+    @error_view = "error.dk"
+    @entity_id_blank = "_new"
+    @dkl_view_ext = ".dk"
+    @websencia_ext = ".jsnwm"
+
+    #include "crudl/controller.dkl"
+}

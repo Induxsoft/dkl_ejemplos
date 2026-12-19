@@ -1,0 +1,31 @@
+== JSON
+POST /agenda/nota/ -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"titulo":"Primera nota"}
+GET /agenda/nota/9 -> 404
+  {"message":"{404} Elemento no encontrado: {\"_entities_type\":\"nota\",\"_entity_id\":\"9\",\"_operation\":\"read\"}[Ln= 119]"}
+POST /agenda/nota/ -> 422
+  {"message":"{422} Falta el t\u00EDtulo[Ln= 11]"}
+PATCH /agenda/nota/1 -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":1,"sys_deleted":null,"sys_lock":null,"titulo":"Primera nota (editada)"}
+== HTML
+GET /agenda/nota/ -> 200
+  <?xml version="1.0" encoding="UTF-8"?>
+<ul ><li >Primera nota (editada)</li></ul>
+GET /agenda/nota/_new -> 200
+  <?xml version="1.0" encoding="UTF-8"?>
+<form method = "post" ><input type = "text" name = "titulo" value = "" /><input type = "hidden" name = "sys_recver" value = "" /></form>
+GET /agenda/nota/1 -> 200
+  <?xml version="1.0" encoding="UTF-8"?>
+<form method = "post" ><input type = "text" name = "titulo" value = "Primera nota (editada)" /><input type = "hidden" name = "sys_recver" value = "1" /></form>
+POST /agenda/nota/ -> 302 Location: /agenda/nota/?_select=2
+POST /agenda/nota/ -> 422
+  <?xml version="1.0" encoding="UTF-8"?>
+<form method = "post" ><p class = "error" >{422} Falta el título[Ln= 11]</p><input type = "text" name = "titulo" value = "" /><input type = "hidden" name = "sys_recver" value = "" /></form>
+POST /agenda/nota/2 -> 302 Location: /agenda/nota/?_select=2&_key=sys_pk
+POST /agenda/nota/?_redirect=disabled -> 200
+  <?xml version="1.0" encoding="UTF-8"?>
+<form method = "post" ><input type = "text" name = "titulo" value = "Tercera nota" /><input type = "hidden" name = "sys_recver" value = "0" /></form>
+GET /agenda/nota/99 -> 404
+  <?xml version="1.0" encoding="UTF-8"?>
+<p class = "error" >{404} Elemento no encontrado: {"_entities_type":"nota","_entity_id":"99","_operation":"read"}[Ln= 119]</p>
+POST /agenda/nota/ -> 302 Location: /agenda/nota/?vista=recientes

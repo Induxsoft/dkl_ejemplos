@@ -1,0 +1,17 @@
+#include "dkli.dkh"
+#$
+ul
+{
+    ##
+    #include "functions.dkh"
+    // La vista corre aparte: todo le llega en @crud_context ("output" son los datos).
+    ref filas = @@(@crud_context, "&output")
+    for i = 0; i < list.count(filas)
+    {
+        ref f = list.obj(filas, i)
+        ##
+        li { $"#<@@(f, '$titulo')>" }
+        ##
+    }
+    ##
+}

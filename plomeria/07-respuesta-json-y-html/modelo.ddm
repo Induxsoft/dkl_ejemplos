@@ -1,0 +1,11 @@
+#include "ddm.dkh"
+model "ejemplo.notas"
+{
+    // Notas: una entidad mínima para comparar las respuestas JSON y HTML.
+    #include "induxsoft.abstracts.ddm"
+
+    entity "rh_nota" : "TableModel"
+    {
+        @"titulo" string(80) required
+    }
+}

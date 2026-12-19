@@ -1,0 +1,53 @@
+#include "dkli.dkh"
+#!
+module "Modelo de la entidad registro (alta de usuarios del sitio en tuser)"
+{
+    // POST /cuenta/registro {"usuario":"…","nombre":"…","pwd":"…"}. Solo alta: leer, listar,
+    // modificar y borrar usuarios no se publican aquí.
+    @table_name = "tuser"
+    @use_transaction = @true
+
+    registro.create::&db, &params, &data
+    {
+        usuario = tolower(trim(@@(data, "$usuario")))
+        nombre = trim(@@(data, "$nombre"))
+        pwd = @@(data, "$pwd")
+        if usuario == "" || nombre == "" { do rise_error(400, "Faltan usuario o nombre") }
+        if length(pwd) < 8 { do rise_error(400, "La contraseña debe tener al menos 8 caracteres") }
+
+        new u
+        {
+            @"userid": usuario
+        }
+        // Validación del modelo (no es escritura): el usuario no debe existir.
+        if not(isnull(dbr.rec(db, "select sys_pk from tuser where userid=@userid;", u))) { do rise_error(409, "El usuario ya existe") }
+
+        // Las dos huellas que acepta dbr.login (pwd: MD5 de UTF-16; pwdmd5: MD5 de UTF-8).
+        new nuevo
+        {
+            @"userid": usuario
+            @"username": nombre
+            @"pwd": toupper(md5e(pwd, "Unicode"))
+            @"pwdmd5": toupper(md5(pwd))
+        }
+        ref guardado = entity.create(db, params, nuevo)
+        return guardado
+    }
+
+    // La relectura tras el alta (y cualquier lectura) devuelve solo lo público: nunca las huellas.
+    registro.read::&db, &params
+    {
+        ref r = dbr.rec(db, "select userid usuario, username nombre from tuser where sys_pk=@_entity_id;", params)
+        if isnull(r) { do rise_error(404, "No encontrado") }
+        return r
+    }
+
+    point @create to registro.create
+    point @read to registro.read
+    // Las demás operaciones se apagan dejando su puntero nulo (CRUD-L responde 404
+    // "Operación no admitida"). "point @x to @null" no sirve: busca una función llamada @null.
+    ref @update = @null
+    ref @delete = @null
+    ref @list = @null
+    ref @blank = @null
+}

@@ -1,0 +1,9 @@
+#include "dkli.dkh"
+#$
+p(class="error")
+{
+    ##
+    #include "functions.dkh"
+    ##
+    $"#<@@(@crud_context, '$error/message')>"
+}

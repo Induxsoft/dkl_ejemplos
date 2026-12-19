@@ -1,0 +1,9 @@
+#include "dkli.dkh"
+#!
+module "Modelo del catálogo de categorías"
+{
+    // Catálogo simple: todo lo hace el modelo genérico.
+    @table_name = "rq_categoria"
+    @create_exclude_fields = "sys_pk,sys_guid,sys_dtcreated,sys_user"
+    @update_exclude_fields = "sys_guid,sys_dtcreated,sys_user"
+}

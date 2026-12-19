@@ -1,0 +1,16 @@
+POST /tienda/pedido/ -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"folio":"P-001","cliente":"Contacto Uno","partidas":[{"sys_pk":1,"sys_recver":0,"producto":"Tornillo","cantidad":10,"precio":1.50},{"sys_pk":2,"sys_recver":0,"producto":"Tuerca","cantidad":10,"precio":0.50}]}
+PUT /tienda/pedido/1 -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":1,"sys_deleted":null,"sys_lock":null,"folio":"P-001","cliente":"Contacto Dos","partidas":[{"sys_pk":1,"sys_recver":0,"producto":"Tornillo","cantidad":10,"precio":1.50},{"sys_pk":2,"sys_recver":0,"producto":"Tuerca","cantidad":10,"precio":0.50}]}
+PUT /tienda/pedido/1 -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":1,"sys_deleted":null,"sys_lock":null,"folio":"P-001","cliente":"Contacto Dos","partidas":[{"sys_pk":1,"sys_recver":1,"producto":"Tornillo","cantidad":20,"precio":1.50},{"sys_pk":3,"sys_recver":0,"producto":"Arandela","cantidad":5,"precio":0.20}]}
+POST /tienda/pedido/ -> 200
+  {"sys_pk":2,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"folio":"P-002","cliente":null,"partidas":[{"sys_pk":4,"sys_recver":0,"producto":"Clavo","cantidad":100,"precio":0.10}]}
+PUT /tienda/pedido/2 -> 422
+  {"message":"{422} La partida 1 no es de este pedido[Ln= 45]"}
+DELETE /tienda/pedido/2 -> 204
+  null
+GET /tienda/pedido/2 -> 404
+  {"message":"{404} Elemento no encontrado: {\"_entities_type\":\"pedido\",\"_entity_id\":\"2\",\"_operation\":\"read\"}[Ln= 119]"}
+GET /tienda/pedido/1 -> 200
+  {"sys_pk":1,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":1,"sys_deleted":null,"sys_lock":null,"folio":"P-001","cliente":"Contacto Dos","partidas":[{"sys_pk":1,"sys_recver":1,"producto":"Tornillo","cantidad":20,"precio":1.50},{"sys_pk":3,"sys_recver":0,"producto":"Arandela","cantidad":5,"precio":0.20}]}

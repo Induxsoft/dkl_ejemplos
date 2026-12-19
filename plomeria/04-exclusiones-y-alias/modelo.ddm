@@ -1,0 +1,14 @@
+#include "ddm.dkh"
+model "ejemplo.productos"
+{
+    // Un producto con campos que el cliente no debe poder escribir (costo) o cambiar (clave).
+    #include "induxsoft.abstracts.ddm"
+
+    entity "ex_producto" : "TableModel"
+    {
+        @"clave"  string(20) required unique
+        @"nombre" string(120) required
+        @"precio" decimal(18,2)
+        @"costo"  decimal(18,2)
+    }
+}

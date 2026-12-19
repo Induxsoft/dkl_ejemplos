@@ -14,3 +14,5 @@ DELETE /agenda/contacto/2 -> 204
   null
 GET /agenda/contacto/2 -> 404
   {"message":"{404} Elemento no encontrado: {\"_entities_type\":\"contacto\",\"_entity_id\":\"2\",\"_operation\":\"read\"}[Ln= 119]"}
+GET /agenda/tuser/ -> 404
+  {"message":"Entidad no definida"}

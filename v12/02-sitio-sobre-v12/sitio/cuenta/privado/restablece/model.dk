@@ -1,0 +1,29 @@
+#include "dkli.dkh"
+#!
+module "Modelo restablece (valida y gasta un token de recuperación)"
+{
+    @table_name = "pt_recupera"
+
+    // Devuelve lo que necesita el modelo tuserpro de userext para cambiar la contraseña
+    // (claves y sys_recver). El token se gasta aquí, antes del cambio: si el cambio fallara,
+    // el usuario pide otro enlace.
+    function restablece_create(&db, &params, &data)
+    {
+        new p
+        {
+            @"h": tolower(md5(@@(data, "$token")))
+        }
+        ref fila = dbr.rec(db, "select r.sys_pk, r.usuario, p.sys_pk up_pk, ifnull(p.sys_recver,0) up_recver, ifnull(u.sys_recver,0) u_recver from pt_recupera r inner join tuser u on u.sys_pk=r.usuario inner join tuserpro p on p.ref_user=u.sys_pk where r.token=@h and ifnull(r.usado,0)=0 and r.sys_dtcreated > date_sub(now(), interval 30 minute) limit 1;", p)
+        if isnull(fila) { do rise_error(400, "El enlace no es válido, ya se usó o venció") }
+        // Tabla propia del sitio (pt_): marcarla aquí es parte de este modelo.
+        do dbr.execute(db, "update pt_recupera set usado=1, sys_recver=ifnull(sys_recver,0)+1 where sys_pk=@sys_pk and ifnull(usado,0)=0;", fila)
+        return fila
+    }
+
+    point @create to restablece_create
+    ref @read = @null
+    ref @update = @null
+    ref @delete = @null
+    ref @list = @null
+    ref @blank = @null
+}

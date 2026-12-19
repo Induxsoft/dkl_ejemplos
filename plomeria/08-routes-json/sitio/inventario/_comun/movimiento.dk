@@ -1,0 +1,47 @@
+#include "dkli.dkh"
+#!
+module "Modelo común de entradas y salidas"
+{
+    // Lo incluyen entrada/model.dk y salida/model.dk después de fijar @tipo_movimiento ("E" o "S").
+    // Dos entidades CRUD-L sobre la misma tabla, cada una con sus filas.
+    @table_name = "iv_movimiento"
+    @read_query = "select sys_pk, sys_recver, tipo, producto, cantidad from iv_movimiento where #<@keyfield> = @_entity_id and tipo = @_tipo limit 1"
+    @list_query = "select sys_pk, tipo, producto, cantidad from iv_movimiento where tipo = @_tipo and ifnull(sys_deleted, 0) = 0 order by sys_pk"
+    @create_fields = "producto,cantidad,tipo"
+    @update_exclude_fields = "tipo,sys_guid,sys_dtcreated,sys_user,sys_deleted"
+
+    // El tipo no lo decide el cliente: se pone en los datos y en los parámetros (para las consultas).
+    poner_tipo::&params
+    {
+        params<"_tipo"> : @tipo_movimiento
+    }
+
+    crear_movimiento::&db, &params, &data
+    {
+        do poner_tipo(params)
+        data<"tipo"> : @tipo_movimiento
+        ref r = entity.create(db, params, data)
+        return r
+    }
+
+    leer_movimiento::&db, &params
+    {
+        do poner_tipo(params)
+        ref r = entity.read(db, params)
+        return r
+    }
+
+    listar_movimientos::&db, &params
+    {
+        do poner_tipo(params)
+        ref r = entity.list(db, params)
+        return r
+    }
+
+    point @create to crear_movimiento
+    point @read to leer_movimiento
+    point @list to listar_movimientos
+    // Un movimiento no se modifica ni se borra: se registra otro.
+    ref @update = @null
+    ref @delete = @null
+}

@@ -1,0 +1,19 @@
+#include "ddm.dkh"
+model "ejemplo.gastos"
+{
+    // Gastos de caja y una bitácora que escriben los ganchos del modelo.
+    #include "induxsoft.abstracts.ddm"
+
+    entity "ga_gasto" : "TableModel"
+    {
+        @"concepto" string(120) required
+        @"importe"  decimal(18,2) required
+    }
+
+    entity "ga_bitacora" : "TableModel"
+    {
+        @"gasto"   int
+        @"accion"  string(20)
+        @"importe" decimal(18,2)
+    }
+}

@@ -1,0 +1,63 @@
+-- sin sesión
+GET /portal/yo/ -> 401
+  {"message":"Debe iniciar sesión"}
+-- registro de usuario externo (modelo tuserpro de userext, sesión de servicio)
+POST /cuenta/registro -> 200
+  {"nombre":"Usuario Portal","correo":"usuario@ejemplo.test"}
+POST /cuenta/registro -> 500
+  {"message":"El correo de usuario ya existe, intente con un valor diferente."}
+-- entrar con el correo
+POST /cuenta/entrar -> 200
+  {"ids":"…"}
+GET /portal/yo/ -> 200
+  [{"userid":"<userid>","nombre":"Usuario Portal","externo":1,"correo":"usuario@ejemplo.test","telefono":"5550100"}]
+GET /portal/clientes/ -> 200
+  []
+GET /portal/tuser/ -> 404
+  {"message":"No encontrado"}
+-- el externo no tiene privilegios de V12: el modelo de userext lo rechaza
+GET /userext/tuserpro/ -> 403
+  {"message":"No autorizado"}
+-- personal interno (V12, Administradores) liga al usuario con un cliente (modelo usrclient)
+POST /cuenta/entrar -> 200
+  {"ids":"…"}
+GET /userext/tuserpro/?s=usuario@ejemplo.test -> 200
+  [{"sys_pk":N,"email":"usuario@ejemplo.test","mobile":"5550100","username":"Usuario Portal","pkuser":N}]
+POST /userext/usrclient/_new?parent=N -> 200
+  {"sys_pk":N,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"cliente":{"sys_pk":N,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":null,"sys_deleted":null,"sys_lock":null,"codigo":"CLI-EJEMPLO","nombre":"Cliente Ejemplo","idivisa":1,"tipo":1,"codcuenta":null,"curp":null,"descuento":null,"diascredito":null,"email":null,"fax":null,"limitecredito":null,"monedero":null,"notas":null,"precio":null,"puntos":null,"rfc":null,"saldo":null,"saldopuntos":null,"status":null,"telefonos":null,"website":null,"agente":null,"contacto1":null,"contacto2":null,"contacto3":null,"domicilio1":null,"domicilio2":null,"domicilio3":null,"zona":null,"uf_sys_baja":null,"uf_addenda":null,"regfiscal":null,"tasamoratorios":null,"basecm":null,"cfdi_emisor":null},"usuario":N,"host":"portal.localhost","user":{"sys_pk":N,"sys_guid":"…","sys_dtcreated":"…","sys_timestamp":"…","sys_info":null,"sys_user":null,"sys_lastuser":null,"sys_exported":null,"sys_dtexported":null,"sys_recver":0,"sys_deleted":null,"sys_lock":null,"ref_user":N,"email":"usuario@ejemplo.test","mobile":"5550100","pkuser":N,"username":"<userid>"}}
+GET /portal/clientes/ -> 200
+  [{"codigo":"CLI-EJEMPLO","nombre":"Cliente Ejemplo","host":"portal.localhost"}]
+-- recuperar contraseña (el correo queda en el buzón del laboratorio)
+POST /cuenta/recuperar -> 200
+  {"ok":1,"mensaje":"Si el correo est\u00E1 registrado, recibir\u00E1 un enlace para cambiar su contrase\u00F1a."}
+POST /cuenta/recuperar -> 200
+  {"ok":1,"mensaje":"Si el correo est\u00E1 registrado, recibir\u00E1 un enlace para cambiar su contrase\u00F1a."}
+correo recibido; token de 64 caracteres: sí
+nadie@ejemplo.test no recibió correo: sí
+POST /cuenta/restablecer -> 200
+  {"ok":1}
+POST /cuenta/restablecer -> 400
+  {"message":"El enlace no es v\u00E1lido, ya se us\u00F3 o venci\u00F3"}
+-- la sesión abierta antes del cambio de contraseña
+GET /portal/yo/ -> 200
+  [{"userid":"<userid>","nombre":"Usuario Portal","externo":1,"correo":"usuario@ejemplo.test","telefono":"5550100"}]
+-- entrar con la contraseña anterior y con la nueva
+POST /cuenta/entrar -> 401
+  {"message":"Usuario o contrase\u00F1a incorrectos"}
+GET /portal/yo/ -> 200
+  [{"userid":"<userid>","nombre":"Usuario Portal","externo":1,"correo":"usuario@ejemplo.test","telefono":"5550100"}]
+POST /cuenta/entrar -> 200
+  {"ids":"…"}
+-- la sesión anterior, después de entrar otra vez
+GET /portal/yo/ -> 401
+  {"message":"Debe iniciar sesión"}
+-- salir y comprobar que el token ya no sirve
+POST /cuenta/salir -> 200
+  {"ok":1}
+GET /portal/yo/ -> 401
+  {"message":"Debe iniciar sesión"}
+-- la misma sesión por cookie (como un navegador) tampoco
+GET /portal/clientes/ -> 401
+  {"message":"Debe iniciar sesión"}
+POST /cuenta/salir -> 200
+  {"ok":1}

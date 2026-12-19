@@ -1,0 +1,9 @@
+[
+    {
+        "pattern": "/modulo/proceso",
+        "routes": [
+            { "route": "movimientos/entrada", "entity_type": "entrada" },
+            { "route": "movimientos/salida", "entity_type": "salida" }
+        ]
+    }
+]

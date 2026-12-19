@@ -1,0 +1,152 @@
+// host: portal.localhost
+// Propósito: sitio sobre una base V12. Registro de un usuario externo por el modelo de userext,
+// entrar (dbr.login, con correo), datos del usuario con la conexión de su sesión, vinculación
+// usuario<->cliente con el modelo usrclient, recuperación de contraseña con token de un solo uso,
+// salir y token rechazado después.
+// Lo corre ./probar.sh desde DKROOT, con el sitio ya desplegado en web/<host> (createsite +
+// connectv12) y estos argumentos: pwd, pwd2 (nueva), staff (contraseña de staff.web), cliente
+// (sys_pk de "Cliente Ejemplo") y buzon (carpeta donde el sitio deja los correos).
+#include "dkli.dkh"
+#!
+program "prueba sitio sobre V12"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    // auth.token() del IdP viene de webauth.dkl, que en el servidor incluye _protected/auth.dk.
+    #include "webauth.dkl"
+    #include "cliente.dkh"
+
+    @host = "portal.localhost"
+    @sitio = path.concat("web", @host)
+    // IdP de la plantilla v12-content-site, sin cambios: corre antes de cada petición.
+    @idp = "_protected/idp/db_idp_v12.dk"
+
+    ref args = commandline("=")
+
+    // El IdP (cookies.dkl) reemplaza @cookies en cada petición: se vacía antes de cada una.
+    sin_cookies::
+    {
+        ref @cookies = record.create()
+    }
+    con::token
+    {
+        do sin_cookies()
+        @token = token
+    }
+
+    new alta
+    {
+        @"nombre": "Usuario Portal"
+        @"correo": "usuario@ejemplo.test"
+        @"telefono": "5550100"
+        @"pwd": @@(args, "$pwd")
+    }
+    new entra
+    {
+        @"usuario": "usuario@ejemplo.test"
+        @"pwd": @@(args, "$pwd")
+    }
+    new entra_staff
+    {
+        @"usuario": "staff.web"
+        @"pwd": @@(args, "$staff")
+    }
+
+    do print("-- sin sesión")
+    do con("")
+    do pedir("GET", "/portal/yo/", "")
+
+    do print("-- registro de usuario externo (modelo tuserpro de userext, sesión de servicio)")
+    do con("")
+    do pedir("POST", "/cuenta/registro", to.json(alta))
+    do con("")
+    do pedir("POST", "/cuenta/registro", to.json(alta))
+
+    do print("-- entrar con el correo")
+    do con("")
+    do pedir("POST", "/cuenta/entrar", to.json(entra))
+    t_ext = @@(from.json(@respuesta), "$ids")
+    do con(t_ext)
+    do pedir("GET", "/portal/yo/", "")
+    do con(t_ext)
+    do pedir("GET", "/portal/clientes/", "")
+    do con(t_ext)
+    do pedir("GET", "/portal/tuser/", "")
+    do print("-- el externo no tiene privilegios de V12: el modelo de userext lo rechaza")
+    do con(t_ext)
+    do pedir("GET", "/userext/tuserpro/", "")
+
+    do print("-- personal interno (V12, Administradores) liga al usuario con un cliente (modelo usrclient)")
+    do con("")
+    do pedir("POST", "/cuenta/entrar", to.json(entra_staff))
+    t_staff = @@(from.json(@respuesta), "$ids")
+    do con(t_staff)
+    do pedir("GET", "/userext/tuserpro/?s=usuario@ejemplo.test", "")
+    pk_usuario = @@(list.obj(from.json(@respuesta), 0), "#pkuser")
+    new liga
+    {
+        @"cliente": parse.num(@@(args, "$cliente"))
+        @"usuario": pk_usuario
+        @"host": @host
+    }
+    do con(t_staff)
+    do pedir("POST", "/userext/usrclient/_new?parent=" + @@(args, "$cliente"), to.json(liga))
+    do con(t_ext)
+    do pedir("GET", "/portal/clientes/", "")
+
+    do print("-- recuperar contraseña (el correo queda en el buzón del laboratorio)")
+    new pide
+    {
+        @"correo": "usuario@ejemplo.test"
+    }
+    new pide_otro
+    {
+        @"correo": "nadie@ejemplo.test"
+    }
+    do con("")
+    do pedir("POST", "/cuenta/recuperar", to.json(pide))
+    do con("")
+    do pedir("POST", "/cuenta/recuperar", to.json(pide_otro))
+    correo = file.rtext(path.concat(@@(args, "$buzon"), "usuario@ejemplo.test.txt"))
+    token_rec = list.str(split(correo, "="), 1)
+    token_rec = trim(token_rec)
+    do print("correo recibido; token de 64 caracteres: " + ifstr(length(token_rec) == 64, "sí", "no"))
+    do print("nadie@ejemplo.test no recibió correo: " + ifstr(file.exists(path.concat(@@(args, "$buzon"), "nadie@ejemplo.test.txt")), "no", "sí"))
+    new cambia
+    {
+        @"token": token_rec
+        @"pwd": @@(args, "$pwd2")
+    }
+    do con("")
+    do pedir("POST", "/cuenta/restablecer", to.json(cambia))
+    do con("")
+    do pedir("POST", "/cuenta/restablecer", to.json(cambia))
+    do print("-- la sesión abierta antes del cambio de contraseña")
+    do con(t_ext)
+    do pedir("GET", "/portal/yo/", "")
+    do print("-- entrar con la contraseña anterior y con la nueva")
+    do con("")
+    do pedir("POST", "/cuenta/entrar", to.json(entra))
+    do con(t_ext)
+    do pedir("GET", "/portal/yo/", "")
+    entra<"pwd">: @@(args, "$pwd2")
+    do con("")
+    do pedir("POST", "/cuenta/entrar", to.json(entra))
+    t_nuevo = @@(from.json(@respuesta), "$ids")
+    do print("-- la sesión anterior, después de entrar otra vez")
+    do con(t_ext)
+    do pedir("GET", "/portal/yo/", "")
+
+    do print("-- salir y comprobar que el token ya no sirve")
+    do con(t_nuevo)
+    do pedir("POST", "/cuenta/salir", "")
+    do con(t_nuevo)
+    do pedir("GET", "/portal/yo/", "")
+    do print("-- la misma sesión por cookie (como un navegador) tampoco")
+    do con("")
+    @cookies<"__induxsoft_token">: t_nuevo
+    do pedir("GET", "/portal/clientes/", "")
+    do con(t_staff)
+    do pedir("POST", "/cuenta/salir", "")
+}

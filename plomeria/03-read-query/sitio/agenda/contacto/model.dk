@@ -1,0 +1,49 @@
+#include "dkli.dkh"
+#!
+module "Modelo del contacto con el nombre de su categoría"
+{
+    @table_name = "rq_contacto"
+    @create_exclude_fields = "sys_pk,sys_guid,sys_dtcreated,sys_user,sys_deleted,categoria_nombre"
+    @update_exclude_fields = "sys_guid,sys_dtcreated,sys_user,sys_deleted,categoria_nombre"
+
+    // Lectura y lista con el nombre de la categoría (join al catálogo).
+    // #<...> es sustitución textual (aquí solo el nombre de la llave, que el marco ya filtró);
+    // @_entity_id es un parámetro enlazado. Las dos consultas excluyen los contactos dados de
+    // baja: la consulta predeterminada de lectura no lo hace.
+    @read_query = "
+        select c.sys_pk, c.sys_recver, c.nombre, c.telefono, c.categoria, k.nombre as categoria_nombre
+        from rq_contacto c left join rq_categoria k on k.sys_pk = c.categoria
+        where c.#<@keyfield> = @_entity_id and ifnull(c.sys_deleted, 0) = 0
+        limit 1"
+
+    @list_query = "
+        select c.sys_pk, c.nombre, c.telefono, k.nombre as categoria_nombre
+        from rq_contacto c left join rq_categoria k on k.sys_pk = c.categoria
+        where ifnull(c.sys_deleted, 0) = 0
+        order by c.nombre"
+
+    // Baja lógica: en lugar de borrar la fila, se marca sys_deleted.
+    // Excepción justificada a «sin SQL a mano»: dbr.save no escribe los campos de control sys_*
+    // (un dbr.save con {sys_pk, sys_deleted:1} no cambia nada), así que la marca se pone con un
+    // UPDATE. El valor va como parámetro enlazado; la tabla es la del modelo, no la del cliente.
+    baja_logica::&db, table, sys_pk
+    {
+        new p
+        {
+            @"sys_pk": sys_pk
+        }
+        do dbr.execute(db, "update " + table + " set sys_deleted = 1, sys_recver = sys_recver + 1 where sys_pk = @sys_pk", p)
+    }
+    point @custom_delete to baja_logica
+
+    // La modificación genérica no mira sys_deleted: guardaría el cambio en un contacto dado de
+    // baja y solo después fallaría al releerlo. Se lee primero con @read_query (que sí filtra):
+    // si no existe o está dado de baja, 404 antes de escribir nada.
+    modificar_contacto::&db, &params, &data
+    {
+        ref actual = entity.read(db, params)
+        ref r = entity.update(db, params, data)
+        return r
+    }
+    point @update to modificar_contacto
+}

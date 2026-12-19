@@ -1,0 +1,25 @@
+#include "dkli.dkh"
+#!
+module "Salir (cierra la sesión del token)"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "cookies.dkl"
+
+    @http_context<"response/headers/content-type">: "application/json;charset=utf-8"
+    @http_context<"response/output">: "text"
+
+    // La conexión de la sesión la dejó el IdP; sin ella no hay nada que cerrar.
+    ref db = @@(@http_context, "&session/idp/database")
+    if isnull(db)
+    {
+        @http_context<"response/headers/status">: 401
+        @http_context<"response/text">: '{"message":"Debe iniciar sesión"}'
+        return
+    }
+    // dbr.logout marca la sesión como cerrada: el mismo token ya no reconecta.
+    do dbr.logout(db)
+    do cookie.set("__induxsoft_token", "")
+    @http_context<"response/text">: '{"ok":true}'
+}

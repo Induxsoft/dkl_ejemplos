@@ -1,0 +1,31 @@
+// host: tienda.localhost
+// tablas: ex_producto
+// Propósito: listas de campos del alta y la modificación (blanca, negra y alias), campos de
+// control "---" y sys_recver.
+#include "dkli.dkh"
+#!
+program "prueba exclusiones y alias"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "../_comun/cliente.dkh"
+
+    @sitio = "sitio"
+    @host = "tienda.localhost"
+
+    // "costo" y "sys_pk" no están en @create_fields: se ignoran. "codigo" llega como "clave".
+    do pedir("POST", "/tienda/producto/", '{"codigo":"TOR-01","nombre":"Tornillo","precio":1.5,"costo":99,"sys_pk":50}')
+    // Campo de control: el precio viene con IVA y el modelo lo convierte antes de guardar.
+    do pedir("POST", "/tienda/producto/", '{"codigo":"TUE-01","nombre":"Tuerca","precio":1.16,"---precio_con_iva":"si"}')
+    // "clave" y "costo" están excluidos de la modificación: no cambian aunque se manden.
+    do pedir("PUT", "/tienda/producto/1", '{"clave":"OTRA","costo":5,"precio":1.75,"sys_recver":0}')
+    // Con un sys_recver viejo, la modificación falla (alguien más la cambió).
+    do pedir("PUT", "/tienda/producto/1", '{"precio":2,"sys_recver":0}')
+    // Sin sys_recver se compara contra 0, como si fuera la primera versión: aquí falla porque el
+    // producto ya va en la versión 1. Mándelo siempre.
+    do pedir("PUT", "/tienda/producto/1", '{"precio":2}')
+    // Un campo que no es columna y no empieza con "---" llega a la base y falla.
+    do pedir("PUT", "/tienda/producto/2", '{"color":"rojo","sys_recver":0}')
+    do pedir("GET", "/tienda/producto/", "")
+}

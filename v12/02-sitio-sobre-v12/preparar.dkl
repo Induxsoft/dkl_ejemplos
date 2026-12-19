@@ -1,0 +1,88 @@
+// Preparación de la base V12 de PRUEBA (no es parte del sitio; lo llama ./probar.sh desde DKROOT).
+// Deja lo que en un despliegue real se configura en el webshell: el grupo "Registro web"
+// (privilegios XU11 y XU12 de userext), su usuario de servicio, un usuario interno del grupo
+// Administradores y un "Cliente Ejemplo". Borra lo que dejó la corrida anterior.
+//   dkl preparar.dkl qn=<conexión@grupo> pwd_registro=<…> pwd_staff=<…>
+#include "dkli.dkh"
+#!
+program "preparar base V12 de prueba"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+
+    ref args = commandline("=")
+    ref db = dbr.open(@@(args, "$qn"))
+
+    // Restos de la corrida anterior (solo los usuarios y datos de prueba).
+    lista = "select sys_pk from tuser where userid in ('registro.web','staff.web') or sys_pk in (select ref_user from tuserpro where email like '%@ejemplo.test')"
+    do dbr.execute(db, "create temporary table tmp_usr as " + lista, @null)
+    do dbr.execute(db, "delete from usrcli where usuario in (select sys_pk from tmp_usr)", @null)
+    do dbr.execute(db, "delete from user_usergroup_ where users in (select sys_pk from tmp_usr)", @null)
+    do dbr.execute(db, "delete from sys_session where iuser in (select sys_pk from tmp_usr)", @null)
+    do dbr.execute(db, "delete from tuserpro where ref_user in (select sys_pk from tmp_usr)", @null)
+    do dbr.execute(db, "delete from tuser where sys_pk in (select sys_pk from tmp_usr)", @null)
+    do dbr.execute(db, "delete from pt_recupera", @null)
+    do dbr.execute(db, "delete from profile where usergroup in (select sys_pk from usergroup where groupid='REGWEB')", @null)
+    do dbr.execute(db, "delete from usergroup where groupid='REGWEB'", @null)
+
+    nuevo_guid::
+    {
+        return toupper(replace(uuid(), "-", ""))
+    }
+
+    new g
+    {
+        @"sys_guid": nuevo_guid()
+        @"sys_timestamp*": dbr.sql("now()")
+        @"groupid": "REGWEB"
+        @"description": "Registro web"
+    }
+    do dbr.insert(db, "usergroup", g)
+    grupo = dbr.num(db, "select sys_pk from usergroup where groupid='REGWEB'", @null)
+    admins = dbr.num(db, "select sys_pk from usergroup where groupid='Administradores'", @null)
+
+    ref privs = split("XU11,XU12", ",")
+    for i = 0; i < list.count(privs)
+    {
+        new pr
+        {
+            @"sys_guid": nuevo_guid()
+            @"sys_timestamp*": dbr.sql("now()")
+            @"item": dbr.num(db, "select sys_pk from sitem where itemid='" + list.str(privs, i) + "'", @null)
+            @"usergroup": grupo
+        }
+        do dbr.insert(db, "profile", pr)
+    }
+
+    crear::&db, userid, nombre, pwd, grupo
+    {
+        new u
+        {
+            @"sys_guid": toupper(replace(uuid(), "-", ""))
+            @"sys_timestamp*": dbr.sql("now()")
+            @"userid": userid
+            @"username": nombre
+            @"pwd": toupper(md5e(pwd, "Unicode"))
+            @"pwdmd5": toupper(md5(pwd))
+        }
+        do dbr.insert(db, "tuser", u)
+        new ug
+        {
+            @"sys_guid": toupper(replace(uuid(), "-", ""))
+            @"groups": grupo
+            @"users": dbr.num(db, "select sys_pk from tuser where userid=@userid", u)
+        }
+        do dbr.execute(db, "insert into user_usergroup_(sys_timestamp,sys_guid,`groups`,users) values(now(),@sys_guid,@groups,@users)", ug)
+    }
+    do crear(db, "registro.web", "Registro web (servicio)", @@(args, "$pwd_registro"), grupo)
+    do crear(db, "staff.web", "Personal de ejemplo", @@(args, "$pwd_staff"), admins)
+
+    // Cliente de ejemplo (en un portal real los clientes ya existen en V12).
+    if dbr.num(db, "select count(*) from cliente where codigo='CLI-EJEMPLO'", @null) == 0
+    {
+        do dbr.execute(db, "insert into cliente(sys_guid,sys_timestamp,sys_dtcreated,codigo,nombre,idivisa,tipo) select upper(replace(uuid(),'-','')),now(),now(),'CLI-EJEMPLO','Cliente Ejemplo',idivisa,tipo from cliente order by sys_pk limit 1", @null)
+    }
+    do print("cliente=" + str(dbr.num(db, "select sys_pk from cliente where codigo='CLI-EJEMPLO'", @null)))
+    do dbr.close(db)
+}

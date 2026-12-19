@@ -1,0 +1,14 @@
+#include "ddm.dkh"
+model "ejemplo.portal"
+{
+    // Lo propio del sitio, en la base V12, con prefijo (pt_): los enlaces de recuperación de
+    // contraseña. Las tablas de V12 (tuser, tuserpro, usrcli, cliente) no se tocan aquí.
+    #include "induxsoft.abstracts.ddm"
+
+    entity "pt_recupera" : "TableModel"
+    {
+        @"usuario" int required          // tuser.sys_pk
+        @"token"   string(64) unique required   // huella (MD5) del token; el token solo viaja en el enlace
+        @"usado"   bool
+    }
+}

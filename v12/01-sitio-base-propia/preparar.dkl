@@ -1,0 +1,21 @@
+// Preparación de la base de prueba (no es parte del sitio): vacía las tablas indicadas.
+// Lo llama ./probar.sh:   dkl preparar.dkl qn=<conexión@grupo> tablas=t1,t2
+#include "dkli.dkh"
+#!
+program "preparar base de prueba"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+
+    ref args = commandline("=")
+    ref db = dbr.open(@@(args, "$qn"))
+    do dbr.execute(db, "set foreign_key_checks=0", @null)
+    ref l = split(trim(@@(args, "$tablas")), ",")
+    for i = 0; i < list.count(l)
+    {
+        do dbr.execute(db, "truncate table " + ranychars(trim(list.str(l, i)), ";`' ", "_"), @null)
+    }
+    do dbr.execute(db, "set foreign_key_checks=1", @null)
+    do dbr.close(db)
+}

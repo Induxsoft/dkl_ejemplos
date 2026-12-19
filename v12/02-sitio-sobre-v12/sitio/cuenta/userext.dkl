@@ -1,0 +1,35 @@
+#include "dkli.dkh"
+#!
+module "CRUD-L del paquete userext en este sitio (solo personal interno)"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+
+    // Se ejecuta el punto de entrada del paquete (DKROOT/userext) sin reescribir nada: usa la
+    // conexión de la sesión que dejó el IdP y verifica los privilegios de cada acción (XU11
+    // alta, XU12 edición, XU13 baja, XU21 usuarios de cliente). /userext/tuserpro/... y
+    // /userext/usrclient/... responden igual que /!/userext/... en el webshell.
+    //
+    // Pero la lista y la lectura de tuserpro de userext no piden privilegio: cualquier sesión
+    // (también la de un usuario externo) vería a todos los usuarios externos. Por eso aquí solo
+    // entra el personal interno (tuser.external distinto de 1). Lectura directa justificada:
+    // es la verificación de identidad antes de ceder el control al paquete.
+    ref db = @@(@http_context, "&session/idp/database")
+    if not(isnull(db))
+    {
+        new p
+        {
+            @"ids": @@(@http_context, "$session/user/ids")
+        }
+        if dbr.num(db, "select ifnull(u.external,0) from tuser u inner join sys_session s on s.iuser=u.sys_pk where s.sys_guid=@ids;", p) == 1
+        {
+            @http_context<"response/headers/status">: 403
+            @http_context<"response/headers/content-type">: "application/json;charset=utf-8"
+            @http_context<"response/output">: "text"
+            @http_context<"response/text">: '{"message":"No autorizado"}'
+            return
+        }
+    }
+    include "userext/entry-point.dkl"
+}

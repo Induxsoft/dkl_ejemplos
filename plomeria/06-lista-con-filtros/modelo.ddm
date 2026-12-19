@@ -1,0 +1,13 @@
+#include "ddm.dkh"
+model "ejemplo.tareas"
+{
+    // Tareas con estado y prioridad, para filtrar y ordenar la lista.
+    #include "induxsoft.abstracts.ddm"
+
+    entity "lf_tarea" : "TableModel"
+    {
+        @"titulo"    string(120) required
+        @"estado"    string(20)
+        @"prioridad" int
+    }
+}

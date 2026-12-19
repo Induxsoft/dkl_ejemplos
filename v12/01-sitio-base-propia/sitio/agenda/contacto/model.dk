@@ -1,0 +1,11 @@
+#include "dkli.dkh"
+#!
+module "Modelo de la entidad contacto"
+{
+    // Alta, lectura, modificación, baja y lista las hace el modelo genérico de CRUD-L con la
+    // conexión de la sesión. Aquí solo va la tabla y los campos que no se aceptan del cliente.
+    @table_name = "ag_contacto"
+    @list_query = "select sys_pk, nombre, telefono, correo, sys_recver from ag_contacto order by nombre;"
+    @create_exclude_fields = "sys_pk,sys_guid,sys_dtcreated,sys_user"
+    @update_exclude_fields = "sys_guid,sys_dtcreated,sys_user"
+}

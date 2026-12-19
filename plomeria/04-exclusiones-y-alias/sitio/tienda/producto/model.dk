@@ -1,0 +1,32 @@
+#include "dkli.dkh"
+#!
+module "Modelo del producto"
+{
+    @table_name = "ex_producto"
+
+    // Alta: solo estos campos se copian de la carga útil (lista blanca); lo demás se ignora.
+    // Un campo de la lista que no venga se copia como null.
+    // Alias: pares "nombre_en_la_carga:columna" separados por comas. El cliente manda "codigo"
+    // y se guarda en la columna "clave". No ponga también "clave" en @create_fields: como no
+    // viene, se copiaría después como null y borraría el valor del alias.
+    @create_fields = "codigo,nombre,precio"
+    @create_alias_fields = "codigo:clave"
+
+    // Modificación: todo menos lo que se excluye (lista negra). La clave no cambia después del
+    // alta y el costo no lo escribe el cliente. sys_recver sí pasa: es el bloqueo optimista.
+    @update_fields = "*"
+    @update_exclude_fields = "clave,costo,sys_guid,sys_dtcreated,sys_user,sys_deleted"
+
+    // Campo de control: "---precio_con_iva" no es una columna. El marco lo saca de la carga útil
+    // y lo pone en los parámetros antes de llamar al modelo.
+    crear_producto::&db, &params, &data
+    {
+        if @@(params, "$---precio_con_iva") == "si"
+        {
+            data<"precio"> : round(@@(data, "#precio") / 1.16, 2)
+        }
+        ref r = entity.create(db, params, data)
+        return r
+    }
+    point @create to crear_producto
+}

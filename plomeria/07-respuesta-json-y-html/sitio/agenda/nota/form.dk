@@ -1,0 +1,21 @@
+#include "dkli.dkh"
+#$
+form(method="post")
+{
+    ##
+    #include "functions.dkh"
+    // Alta y edición usan la misma vista. Si la operación falló, "output" trae lo que el usuario
+    // capturó y "error" el mensaje.
+    ref d = ifnull(@@(@crud_context, "&output"), record.create())
+    ref e = @@(@crud_context, "&error")
+    if not(isnull(e))
+    {
+        ##
+        p(class="error") { $"#<@@(e, '$message')>" }
+        ##
+    }
+    ##
+    input(type="text" name="titulo" value="#<@@(d, '$titulo')>") {}
+    // sys_recver siempre oculto en la edición: es el bloqueo optimista.
+    input(type="hidden" name="sys_recver" value="#<@@(d, '$sys_recver')>") {}
+}

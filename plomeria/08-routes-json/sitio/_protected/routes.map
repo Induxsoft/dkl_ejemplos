@@ -1,0 +1,4 @@
+# Las URL no dicen la entidad: dicen módulo y proceso. El punto de entrada traduce
+# <modulo>/<proceso> a la entidad CRUD-L (routes.json o código).
+/inventario/{modulo}/{proceso}/{_entity_id?} > inventario/entry-point.dkl
+/almacen/{modulo}/{proceso}/{_entity_id?} > inventario/entry-point-codigo.dkl
