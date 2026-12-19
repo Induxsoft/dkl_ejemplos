@@ -1,0 +1,91 @@
+// host: v12caja.localhost
+// Propósito: (1) integración SISE; (2) caja con token de operación y usuario V12 de servicio. Un usuario de V12 con XB161 da de alta la integración por el CRUD-L de dbext
+// (modelo del paquete); después un sistema externo llama /!/sise/<id>/ con el token, SIN sesión de V12.
+// Lo corre ./probar.sh desde la carpeta de Devkron:  dkl <ruta>/prueba.dkl qn=<conexión@grupo> pwd=<contraseña>
+#include "dkli.dkh"
+#!
+program "prueba SISE"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "webauth.dkl"
+    #include "../_comun/cliente.dkh"
+
+    ref args = commandline("=")
+    qn = @@(args, "$qn")
+    @host = "v12caja.localhost"
+    @sitio = "web/" + @host
+    @idp = "_protected/idp/db_idp_v12.dk"
+
+    do dbr.setHashUnicode(@true)
+    ref s = dbr.login(qn, "ej.integrador", @@(args, "$pwd"))
+
+    do print("== Alta de la integración por el CRUD-L de dbext (XB161), con sesión")
+    // La sesión va en la cookie: webauth.dkl (auth.token) busca el token de sesión en ?ids/?token, la cookie,
+    // el formulario, los campos «ids»/«token» del cuerpo JSON y al final el Bearer. Este cuerpo trae un campo
+    // «token» (el de la integración): con Bearer, la sesión se tomaría de ahí y fallaría.
+    @cookies_peticion<"__induxsoft_token"> : dbr.getSID(s)
+    // El token de la integración: aleatorio, generado aquí (como mxcfdi/sise/retail.integracion.dk).
+    token_sise = tolower(replace(uuid() + uuid(), "-", ""))
+    new alta
+    {
+        @"id": "ejemplo.existencia"
+        @"description": "Ejemplo: existencia de un producto"
+        @"token": token_sise
+        @"source": @sitio + "/_protected/sise/existencia.dkl"
+        @"pack_id": "ejemplo"
+        @"disabled": 0
+    }
+    @mostrar = @false
+    do pedir("POST", "/!/dbext/integration/", to.json(alta))
+    @mostrar = @true
+    ref r = from.json(@respuesta)
+    do print("  -> id=" + @@(r, "$id") + " source=" + @@(r, "$source") + " pack_id=" + @@(r, "$pack_id"))
+
+    do print("== Llamadas del sistema externo: sin sesión de V12, solo el token de la integración")
+    ref @cookies_peticion = record.create()
+    do pedir("GET", "/!/sise/ejemplo.existencia/?codigo=EJ-PROD-01", "")
+    // Encabezado Authorization con el token tal cual (SISE lo compara completo: sin «Bearer »).
+    @auth_crudo = token_sise
+    do pedir("GET", "/!/sise/ejemplo.existencia/?codigo=EJ-PROD-01", "")
+    do pedir("GET", "/!/sise/ejemplo.existencia/?codigo=NO-EXISTE", "")
+    do print("== Token equivocado y con «Bearer»")
+    @auth_crudo = "otro"
+    do pedir("GET", "/!/sise/ejemplo.existencia/?codigo=EJ-PROD-01", "")
+    @auth_crudo = "Bearer " + token_sise
+    do pedir("GET", "/!/sise/ejemplo.existencia/?codigo=EJ-PROD-01", "")
+    @auth_crudo = ""
+    do print("== En GET el token también se acepta en la URL (?authorization=…): queda en bitácoras; evítelo")
+    do pedir("GET", "/!/sise/ejemplo.existencia/?codigo=EJ-PROD-01&authorization=" + token_sise, "")
+
+    do dbr.logout(s)
+    do dbr.close(s)
+
+    // ---------------- Caja: token de operación, sin usuario V12 propio ----------------
+    ref @cookies_peticion = record.create()
+    @auth_crudo = ""
+    venta = '{"partidas":[{"producto":"EJ-PROD-01","cantidad":2,"precio":1}]}'
+    do print("== Caja con token válido (CAJA-01): crea la venta de mostrador por el modelo de ventas como el usuario «caja»")
+    @token = @@(args, "$token1")
+    do pedir("POST", "/caja/venta/", venta)
+    // Comprobación (solo prueba): la venta y su bitácora quedaron a nombre del usuario de servicio.
+    ref rv = from.json(@respuesta)
+    ref dbp = dbr.open(qn)
+    new pv
+    {
+        @"id": @@(rv, "#id")
+    }
+    do print("  venta.sys_user=" + dbr.str(dbp, "select sys_user from venta where sys_pk=@id", pv) + " bitácora=" + to.json(dbr.list(dbp, "select action, user from sys_action_log where element='DET01C' and element_id=@id order by id", pv)))
+    do dbr.close(dbp)
+    do print("== Sin token, token malo y token de una caja revocada (CAJA-02): 401")
+    @token = ""
+    do pedir("POST", "/caja/venta/", venta)
+    @token = "token-que-no-existe"
+    do pedir("POST", "/caja/venta/", venta)
+    @token = @@(args, "$token2")
+    do pedir("POST", "/caja/venta/", venta)
+    do print("== El usuario «caja» solo tiene VD10 y VD11: la operación que no está en el sitio no existe (404)")
+    @token = @@(args, "$token1")
+    do pedir("DELETE", "/caja/venta/1", "")
+}

@@ -1,0 +1,114 @@
+#include "dkli.dkh"
+#!
+module "Punto de entrada de la caja (token de operación, usuario V12 de servicio)"
+{
+    /*
+    * La caja no tiene usuario de V12 propio. Manda «Authorization: Bearer <token de operación>»; el sitio:
+    *   1. abre la sesión V12 del usuario de servicio «caja» (dbr.login; usuario y clave en _config/<host>.json,
+    *      nunca en el código), cuyo grupo solo tiene los privilegios de la venta de mostrador;
+    *   2. busca el sha256 del token en su tabla propia ejc_caja (activa); si no está → 401;
+    *   3. deja esa sesión en session/user y session/idp, como lo haría el IdP, y CRUD-L trabaja con ella:
+    *      privilegios, eventos y bitácora de V12 aplican al usuario «caja».
+    * La sesión se cierra (dbr.logout) al terminar la petición.
+    */
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "hash.dkh"
+    #include "dbr.apps.dkl"
+    #include "dbr.vars.dkl"
+    #include "dbr.folios.dkl"
+    #include "dbr.events.dkl"
+    #include "dbr.security.dkl"
+    #include "dbr.localize.dkl"
+    #include "crudl/crudl.dk"
+    #include "ventas/_lib/config.dk"
+    #include "ventas/_lib/lib.dk"
+    #include "ventas/_lib/calculos.dk"
+    #include "ventas/_lib/list.queries.dk"
+    #include "ventas/_lib/promociones.dk"
+    #include "inventario/movimientos.dkh"
+    #include "efectivo/movimientos.dkh"
+    #include "cxc/movimientos.dkh"
+    #include "ventas/procesos.dkh"
+
+    caja.responder::estado, mensaje
+    {
+        @http_context<"response/headers/status"> : estado
+        @http_context<"response/headers/content-type"> : "application/json;charset=utf-8"
+        @http_context<"response/output"> : "text"
+        new m
+        {
+            @"message": mensaje
+        }
+        @http_context<"response/text"> : to.json(m)
+    }
+
+    host = tolower(@@(@http_context, "$request/headers/HTTP_HOST"))
+    if contains(host, ":") { host = list.str(split(host, ":"), 0) }
+    ref cfg = from.json(file.rtext(path.concat("_config", host + ".json")))
+
+    auth = trim(@@(@http_context, "$request/headers/HTTP_AUTHORIZATION"))
+    token = ""
+    if findstr(tolower(auth), "bearer ") == 0 { token = trim(substring(auth, 7, length(auth) - 7)) }
+    if token == ""
+    {
+        do caja.responder(401, "Falta el token de operación")
+        return
+    }
+
+    // Sesión V12 del usuario de servicio de las cajas.
+    do dbr.setHashUnicode(@true)
+    ref db = dbr.login(@@(cfg, "$qname"), @@(cfg, "$caja_usuario"), @@(cfg, "$caja_pwd"))
+
+    // Lectura de la tabla propia del sitio (no hay modelo de paquete para esto): ¿token de una caja activa?
+    new t
+    {
+        @"h": hash.sha256(token)
+    }
+    ref caja = dbr.rec(db, "select codigo, serie from ejc_caja where token_hash = @h and ifnull(activo,0) = 1 and ifnull(sys_deleted,0) = 0", t)
+    if isnull(caja)
+    {
+        do dbr.logout(db)
+        do dbr.close(db)
+        do caja.responder(401, "Token de operación inválido o revocado")
+        return
+    }
+
+    new usuario
+    {
+        @"ids": dbr.getSID(db)
+        @"uid": @@(cfg, "$caja_usuario")
+        @"name": "Caja " + @@(caja, "$codigo")
+    }
+    new idp
+    {
+        @"name": "caja"
+        @"qname": @@(cfg, "$qname")
+        @"database*": db
+    }
+    @http_context<"session/user*"> : usuario
+    @http_context<"session/idp*"> : idp
+    // La caja que opera la ponen el servidor (sobrescribe lo que mande el cliente).
+    @http_context<"request/get/_caja"> : @@(caja, "$codigo")
+
+    @path_root = @@(@http_context, "$request/headers/document_root")
+    @base_path = "caja"
+    @dbmvc_path = "crudl/"
+    @auto_crud = @false
+    @db_engine = "MY_SQL"
+    @list_view = "list.dk"
+    @form_view = "form.dk"
+    @error_view = "error.dk"
+    @entity_id_blank = "_new"
+    @dkl_view_ext = ".dk"
+    @websencia_ext = ".jsnwm"
+    @crudl.qname = ""
+    @crudl.user = ""
+    @crudl.pwd = ""
+
+    #include "crudl/controller.dkl"
+
+    do dbr.logout(db)
+    do dbr.close(db)
+}

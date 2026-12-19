@@ -1,0 +1,31 @@
+#include "dkli.dkh"
+#!
+program "SISE de ejemplo, consulta de un producto por código"
+{
+    /*
+    * Servicio de una integración SISE (fila de sys_rest_integration, paquete dbext). No se llama directo: lo
+    * ejecuta sise/entry-point.dkl con runscript después de comprobar el token de la integración:
+    *     GET|POST /!/sise/<id de la integración>/      Authorization: <token>   (sin «Bearer»)
+    * Recibe @http_context; la conexión la abrió SISE (la de la sesión si hay, si no la del qname del sitio,
+    * es decir, la conexión de servicio de connections.xml) y la dejó en session/idp/database.
+    * Solo lee; si escribiera, sería por los modelos de los paquetes, como en 03-pedidos-por-modelo.
+    */
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+
+    ref db = @@(@http_context, "&session/idp/database")
+    new p
+    {
+        @"codigo": trim(@@(@http_context, "$request/get/codigo"))
+    }
+    ref r = dbr.rec(db, "select codigo, descripcion, precio1 from producto where codigo=@codigo and ifnull(sys_deleted,0)=0", p)
+    new res
+    {
+        @"encontrado": not(isnull(r))
+        @"producto*": r
+    }
+    @http_context<"response/headers/content-type"> : "application/json;charset=utf-8"
+    @http_context<"response/output"> : "text"
+    @http_context<"response/text"> : to.json(res)
+}

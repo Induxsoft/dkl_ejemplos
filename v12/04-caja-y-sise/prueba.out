@@ -1,0 +1,29 @@
+== Alta de la integración por el CRUD-L de dbext (XB161), con sesión
+POST /!/dbext/integration/ -> 200
+  -> id=ejemplo.existencia source=web/v12caja.localhost/_protected/sise/existencia.dkl pack_id=ejemplo
+== Llamadas del sistema externo: sin sesión de V12, solo el token de la integración
+GET /!/sise/ejemplo.existencia/?codigo=EJ-PROD-01 -> excepción: Error al invocar runscript. (El token de autorización indicado no es válido)  [cliente.dkh]
+GET /!/sise/ejemplo.existencia/?codigo=EJ-PROD-01 -> 200
+  {"encontrado":1,"producto":{"codigo":"EJ-PROD-01","descripcion":"Producto de ejemplo","precio1":100.00000000}}
+GET /!/sise/ejemplo.existencia/?codigo=NO-EXISTE -> 200
+  {"encontrado":0,"producto":null}
+== Token equivocado y con «Bearer»
+GET /!/sise/ejemplo.existencia/?codigo=EJ-PROD-01 -> excepción: Error al invocar runscript. (El token de autorización indicado no es válido)  [cliente.dkh]
+GET /!/sise/ejemplo.existencia/?codigo=EJ-PROD-01 -> excepción: Error al invocar runscript. (El token de autorización indicado no es válido)  [cliente.dkh]
+== En GET el token también se acepta en la URL (?authorization=…): queda en bitácoras; evítelo
+GET /!/sise/ejemplo.existencia/?codigo=EJ-PROD-01&authorization=TOKEN -> 200
+  {"encontrado":1,"producto":{"codigo":"EJ-PROD-01","descripcion":"Producto de ejemplo","precio1":100.00000000}}
+== Caja con token válido (CAJA-01): crea la venta de mostrador por el modelo de ventas como el usuario «caja»
+POST /caja/venta/ -> 200
+  {"id":N,"referencia":"A000000","documento":6,"notas":"Caja CAJA-01"}
+  venta.sys_user=ej.caja bitácora=[{"action":"VD11","user":"ej.caja"}]
+== Sin token, token malo y token de una caja revocada (CAJA-02): 401
+POST /caja/venta/ -> 401
+  {"message":"Falta el token de operaci\u00F3n"}
+POST /caja/venta/ -> 401
+  {"message":"Token de operaci\u00F3n inv\u00E1lido o revocado"}
+POST /caja/venta/ -> 401
+  {"message":"Token de operaci\u00F3n inv\u00E1lido o revocado"}
+== El usuario «caja» solo tiene VD10 y VD11: la operación que no está en el sitio no existe (404)
+DELETE /caja/venta/1 -> 404
+  {"message":"Operaci\u00F3n no admitida"}

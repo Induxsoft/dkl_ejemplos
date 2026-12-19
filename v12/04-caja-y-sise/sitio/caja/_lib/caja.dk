@@ -1,0 +1,89 @@
+#!
+module "Venta de mostrador por el modelo de ventas (como 03-pedidos-por-modelo)"
+{
+    /*
+    * Arma la venta como la manda el formulario del webshell y la crea con Venta.create (VD11): folios,
+    * cálculo, privilegios, eventos y bitácora de V12. Cliente, precio, serie y almacén los decide el servidor.
+    * data: {"partidas": [{"producto": "<código>", "cantidad": n}, ...]}
+    * Las lecturas directas (producto por código) no tienen modelo declarativo.
+    */
+    Caja.crear::&db, &params, &data
+    {
+        host = tolower(@@(@http_context, "$request/headers/HTTP_HOST"))
+        ref cfg = from.json(file.rtext(path.concat("_config", host + ".json")))
+        icliente = field.dnum(cfg, "cliente", 1)
+        ialmacen = field.dnum(cfg, "almacen", 1)
+        icconsumo = field.dnum(cfg, "cconsumo", 1)
+        documento = @cTicket
+
+        ref partidas = @@(data, "&partidas")
+        if isnull(partidas) { do rise_error(400, "Indique las partidas") }
+        if list.count(partidas) == 0 { do rise_error(400, "Indique las partidas") }
+
+        ref detalle = list.create()
+        for i = 0; i < list.count(partidas)
+        {
+            ref pa = list.obj(partidas, i)
+            ref prod = dbr.rec(db, "select sys_pk, unidad from producto where codigo = @producto and ifnull(sys_deleted,0) = 0", pa)
+            if isnull(prod) { do rise_error(400, "No existe el producto " + @@(pa, "$producto")) }
+            cantidad = @@(pa, "#cantidad")
+            if cantidad <= 0 { do rise_error(400, "Cantidad inválida") }
+            new q
+            {
+                @"icliente": icliente
+                @"icconsumo": icconsumo
+                @"iproducto": @@(prod, "#sys_pk")
+                @"unidad": @@(prod, "$unidad")
+                @"cantidad": cantidad
+            }
+            ref precio = Venta.obtenerPrecioProducto(db, q)
+            new d
+            {
+                @"iproducto": @@(prod, "#sys_pk")
+                @"unidad": @@(prod, "$unidad")
+                @"cantidad": cantidad
+                @"precio": @@(precio, "#precio")
+                @"factor": 1
+                @"tipocambio": 1
+                @"descuento1": 0
+                @"descuento2": 0
+                @"xfacturar": cantidad
+                @"xsalir": cantidad
+                @"status": @stt_dventa_xentregar
+                @"ialmacen": ialmacen
+            }
+            do list.add(detalle, d)
+        }
+
+        new qs
+        {
+            @"doctype": documento
+        }
+        ref series = Venta.obtenerSeries(db, qs)
+        if list.count(series) == 0 { do rise_error(500, "No hay una serie activa para el documento") }
+
+        new venta
+        {
+            @"documento": documento
+            @"fecha": date_str(now(), "yyyy-MM-dd")
+            @"icliente": icliente
+            @"idivisa": 1
+            @"tipocambio": 1
+            @"icconsumo": icconsumo
+            @"statusadministrativo": @stt_adm_abierto
+            // Quién operó: la venta queda a nombre del usuario «caja»; la caja concreta va en las notas.
+            @"notas": "Caja " + @@(params, "$_caja")
+            @"serie": @@(list.obj(series, 0), "$serie")
+            @"_detalle": to.json(detalle)
+        }
+        ref r = Venta.create(db, params, venta)
+        new res
+        {
+            @"id": @@(r, "#entity/sys_pk")
+            @"referencia": @@(r, "$entity/referencia")
+            @"documento": @@(r, "#entity/documento")
+            @"notas": @@(r, "$entity/notas")
+        }
+        return res
+    }
+}

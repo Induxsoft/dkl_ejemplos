@@ -1,0 +1,137 @@
+// Preparación de la base de laboratorio para la prueba (NO es parte del ejemplo). La llama probar.sh:
+//   dkl <ruta>/preparar.dkl qn=<conexión@grupo> pwd=<contraseña> pwd_caja=<clave del usuario «caja»>
+//       token1=<token de la caja activa> token2=<token de la caja revocada>
+//
+// Por qué usa la API dbr y SQL directo: prepara datos ficticios en una base V12 de LABORATORIO (usuario,
+// grupo con privilegios y producto) que en un servidor real se dan de alta desde el webshell.
+// También el usuario de servicio «ej.caja» (grupo EJ_CAJA: solo VD10 y VD11, la venta de mostrador) y dos cajas
+// en la tabla propia ejc_caja: CAJA-01 activa y CAJA-02 revocada (en un servidor las da de alta el sitio).
+// Para que la salida sea repetible borra la integración SISE y las ventas de caja de la corrida anterior.
+#include "dkli.dkh"
+#!
+program "preparar laboratorio de 04-caja-y-sise"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "dbr.security.dkl"
+    #include "hash.dkh"
+
+    ref args = commandline("=")
+    ref db = dbr.open(@@(args, "$qn"))
+    pwd = @@(args, "$pwd")
+
+    // Inserta un registro con campos sys_* si no existe uno con la misma clave; devuelve su sys_pk.
+    asegurar::&db, tabla, campo, valor, &r
+    {
+        new p
+        {
+            @"v": valor
+        }
+        pk = dbr.num(db, "select ifnull(max(sys_pk),0) from " + tabla + " where " + campo + "=@v", p)
+        if pk > 0 { return pk }
+        using r
+        {
+            @"sys_guid": replace(uuid(), "-", "")
+            @"sys_timestamp*": dbr.sql("now()")
+            @"sys_dtcreated*": dbr.sql("now()")
+            @"sys_recver": 0
+        }
+        do dbr.insert(db, tabla, r)
+        return dbr.num(db, "select ifnull(max(sys_pk),0) from " + tabla + " where " + campo + "=@v", p)
+    }
+
+    usuario::&db, uid, nombre, pwd, grupo
+    {
+        new u
+        {
+            @"userid": uid
+            @"username": nombre
+        }
+        iu = asegurar(db, "tuser", "userid", uid, u)
+        new c
+        {
+            @"pk": iu
+            @"pwd": toupper(md5e(pwd, "Unicode"))
+            @"pwdmd5": toupper(md5(pwd))
+            @"grupo": grupo
+        }
+        do dbr.execute(db, "update tuser set pwd=@pwd, pwdmd5=@pwdmd5, locked=0 where sys_pk=@pk", c)
+        if dbr.num(db, "select count(*) from user_usergroup_ where users=@pk and `groups`=@grupo", c) == 0
+        {
+            // `groups` es palabra reservada en MySQL 8: dbr.insert no la entrecomilla.
+            c<"guid"> : replace(uuid(), "-", "")
+            do dbr.execute(db, "insert into user_usergroup_ (users,`groups`,sys_guid,sys_timestamp,sys_recver) values (@pk,@grupo,@guid,now(),0)", c)
+        }
+        return iu
+    }
+
+    new g
+    {
+        @"groupid": "EJ_INTEGRA"
+        @"description": "Ejemplo: administra integraciones SISE"
+    }
+    ig = asegurar(db, "usergroup", "groupid", "EJ_INTEGRA", g)
+    ref privs = from.json('["XB160","XB161"]')
+    do dbr.security.assign(db, "EJ_INTEGRA", privs)
+
+    iu1 = usuario(db, "ej.integrador", "Administrador de integraciones de ejemplo", pwd, ig)
+
+    new pr
+    {
+        @"codigo": "EJ-PROD-01"
+        @"descripcion": "Producto de ejemplo"
+        @"iclase": 4
+        @"itipo": 1
+        @"metodovaluacion": 1
+        @"reqlote": 0
+        @"reqserie": 0
+        @"unidad": "PZA"
+        @"idivisa": 1
+        @"ilinea": 1
+        @"impuestos": 1
+        @"precio1": 100
+        @"uf_sat_proser": "01010101"
+        @"uf_sat_uniproser": "H87"
+    }
+    do asegurar(db, "producto", "codigo", "EJ-PROD-01", pr)
+
+    do dbr.execute(db, "delete from sys_rest_integration where id='ejemplo.existencia'", @null)
+
+    // Usuario V12 de servicio de las cajas, con privilegios acotados.
+    new gc
+    {
+        @"groupid": "EJ_CAJA"
+        @"description": "Ejemplo: usuario de servicio de las cajas"
+    }
+    igc = asegurar(db, "usergroup", "groupid", "EJ_CAJA", gc)
+    ref privs_caja = from.json('["VD10","VD11"]')
+    do dbr.security.assign(db, "EJ_CAJA", privs_caja)
+    do usuario(db, "ej.caja", "Usuario de servicio de cajas (ejemplo)", @@(args, "$pwd_caja"), igc)
+
+    // Cajas: del token solo se guarda el sha256.
+    do dbr.execute(db, "delete from ejc_caja where codigo in ('CAJA-01','CAJA-02')", @null)
+    new c1
+    {
+        @"codigo": "CAJA-01"
+        @"descripcion": "Caja de ejemplo activa"
+        @"token_hash": hash.sha256(@@(args, "$token1"))
+        @"activo": 1
+    }
+    do asegurar(db, "ejc_caja", "codigo", "CAJA-01", c1)
+    new c2
+    {
+        @"codigo": "CAJA-02"
+        @"descripcion": "Caja de ejemplo revocada"
+        @"token_hash": hash.sha256(@@(args, "$token2"))
+        @"activo": 0
+    }
+    do asegurar(db, "ejc_caja", "codigo", "CAJA-02", c2)
+
+    do dbr.execute(db, "set foreign_key_checks=0", @null)
+    do dbr.execute(db, "delete d from dventa d inner join venta v on d.fk_venta_detalle=v.sys_pk where v.notas like 'Caja CAJA-%'", @null)
+    do dbr.execute(db, "delete from venta where notas like 'Caja CAJA-%'", @null)
+    do dbr.execute(db, "set foreign_key_checks=1", @null)
+
+    do dbr.close(db)
+}

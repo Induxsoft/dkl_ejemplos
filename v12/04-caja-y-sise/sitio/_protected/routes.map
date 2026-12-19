@@ -1,0 +1,3 @@
+# Se suma a las rutas de la plantilla v12 (/!/{_pack}/… y /$/…), que probar.sh copia antes.
+# /caja/<entidad>/<id opcional>  ->  API de la caja (token de operación, sin usuario V12 propio)
+/caja/{_entities_type}/{_entity_id?} > caja/entry-point.dkl

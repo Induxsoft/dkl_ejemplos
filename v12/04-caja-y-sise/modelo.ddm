@@ -1,0 +1,16 @@
+#include "ddm.dkh"
+model "ejemplo.caja"
+{
+    // Tabla PROPIA del sitio (prefijo ejc_) en la base V12: la caja y su token de operación.
+    // Del token solo se guarda el sha256; el token en claro lo tiene únicamente la caja.
+    #include "induxsoft.abstracts.ddm"
+
+    entity "ejc_caja" : "TableModel"
+    {
+        @"codigo" string(20) unique required
+        @"descripcion" string(120)
+        @"token_hash" string(64) unique required
+        @"activo" bool
+        @"serie" string(10)
+    }
+}

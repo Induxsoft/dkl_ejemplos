@@ -1,0 +1,19 @@
+#include "dkli.dkh"
+#!
+module "Venta de mostrador de la caja, con el modelo de ventas"
+{
+    #include "ventas/venta/model.dk"
+    #include "../_lib/caja.dk"
+
+    crear_venta::&db, &params, &data
+    {
+        return Caja.crear(db, params, data)
+    }
+
+    // CRUD-L relee lo creado con @read (el modelo de ventas, con el privilegio VD10 del usuario «caja»).
+    point @read to Venta.read
+    point @create to crear_venta
+    ref @list = @null
+    ref @update = @null
+    ref @delete = @null
+}
